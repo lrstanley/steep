@@ -10,8 +10,8 @@
   // inspector.getsteep.dev is attached to this Worker in the dashboard, as the deploy token has no access to the zone.
   "workers_dev": false,
   "assets": {
-    "directory": "./.output/public",
-    // unknown paths get the generated 404.html, with a 404 status.
-    "not_found_handling": "404-page"
+    "directory": "./dist",
+    // the inspector is a single page: every other path gets index.html.
+    "not_found_handling": "single-page-application"
   }
 }

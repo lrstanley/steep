@@ -1,7 +1,7 @@
 // @ts-check
 /// <reference lib="webworker" />
-/** @typedef {import('../app/lib/workerProtocol').Request} WorkerRequest */
-/** @typedef {import('../app/lib/workerProtocol').Response} WorkerResponse */
+/** @typedef {import('../src/lib/workerProtocol').Request} WorkerRequest */
+/** @typedef {import('../src/lib/workerProtocol').Response} WorkerResponse */
 /** @typedef {{error?: string, json: string, pixels?: Uint8Array, width: number, height: number, more?: boolean}} WasmResult */
 /** @typedef {{Go: new () => {importObject: WebAssembly.Imports, run: (instance: WebAssembly.Instance) => Promise<void>}, reel: Record<string, (...args: unknown[]) => WasmResult>}} WasmRuntime */
 const runtime = /** @type {WasmRuntime} */ (/** @type {unknown} */ (globalThis))
@@ -17,8 +17,12 @@ async function instantiateModule(imports) {
   // Not named .gz: some servers label that Content-Encoding: gzip, and the
   // browser would decompress it before this does. Compression a server adds
   // on top is harmless, as the browser removes only that.
-  const res = await fetch('reel.wasm.gzip')
-  if (!res.ok) throw new Error(`fetching reel.wasm.gzip: ${res.status} ${res.statusText}`)
+  // The page names the module, whose name changes with each build, as the
+  // worker's name: the service worker answers with the worker as it cached
+  // it, so a query on its address would be lost.
+  const url = self.name
+  const res = await fetch(url)
+  if (!res.ok) throw new Error(`fetching ${url}: ${res.status} ${res.statusText}`)
   if (!res.body) throw new Error('Missing WebAssembly response body')
   const total = Number(res.headers.get('content-length')) || 0
   let loaded = 0

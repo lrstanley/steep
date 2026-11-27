@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { hitMarker, sceneRows, unitAt, xAt } from '../app/lib/timelineGeometry'
+import { hitMarker, sceneRows, unitAt, xAt } from '../src/lib/timelineGeometry'
 
 for (const axis of ['time', 'index']) {
   test(`nested waits pick their own visible depth on the ${axis} axis`, () => {

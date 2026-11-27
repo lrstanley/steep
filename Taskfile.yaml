@@ -155,16 +155,17 @@ tasks:
     desc: build the inspector
     dir: inspector
     deps: [inspector:install]
-    # checksum, so a build that fails after writing .output isn't taken as done.
+    # checksum, so a build that fails after writing dist isn't taken as done.
     method: checksum
     sources:
-      - "app/**/*"
+      - "src/**/*"
+      - exclude: "src/wasm/**/*"
       - "public/**/*"
-      - exclude: "public/{reel.wasm*,wasm_exec.js}"
+      - exclude: "public/wasm_exec.js"
       - exclude: "public/samples/**/*"
-      - "*.config.ts"
+      - index.html
+      - vite.config.ts
       - "tsconfig*.json"
-      - components.json
       - package.json
       - bun.lock
       # reel.wasm is built from reel, and the samples are recorded by the examples.
@@ -176,7 +177,7 @@ tasks:
       - "../reel/render/fonts/data/**/*"
       - ../reel/annotation.schema.json
     generates:
-      - .output/public/index.html
+      - dist/index.html
     cmds:
       - bun run build
   inspector:test:

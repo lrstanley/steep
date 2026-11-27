@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { createFrameScheduler } from '../app/lib/frameScheduler'
+import { createFrameScheduler } from '../src/lib/frameScheduler'
 
 const display = { chrome: false, scrollbar: false, progress: false, status: false, prompts: false, links: false, bell: false }
 function deferred() {

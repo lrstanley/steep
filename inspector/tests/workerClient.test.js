@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from 'bun:test'
-import { createWorkerClient } from '../app/lib/workerClient'
+import { createWorkerClient } from '../src/lib/workerClient'
 
 const original = globalThis.Worker
 let worker
@@ -14,7 +14,7 @@ afterEach(() => { globalThis.Worker = original })
 function client() {
   globalThis.Worker = FakeWorker
   const fatal = []
-  return { ...createWorkerClient('/', { ready() {}, progress() {}, fatal: error => fatal.push(error) }), fatal }
+  return { ...createWorkerClient('/', '/reel.wasm.gzip', { ready() {}, progress() {}, fatal: error => fatal.push(error) }), fatal }
 }
 
 test('startup failure rejects requests waiting for readiness and future requests', async () => {

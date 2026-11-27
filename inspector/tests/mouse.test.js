@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { mouseAt } from '../app/lib/mouse'
+import { mouseAt } from '../src/lib/mouse'
 
 test('the mouse is drawn as of the playhead only while it moves', () => {
   const spans = [[500, 1750], [3000, 4250]]

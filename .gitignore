@@ -18,11 +18,9 @@ dist
 
 # inspector
 /inspector/node_modules
-/inspector/.nuxt
-/inspector/.output
-/inspector/.data
+/inspector/dist
 /inspector/.wrangler
-/inspector/public/reel.wasm*
+/inspector/src/wasm
 /inspector/public/wasm_exec.js
 /inspector/public/samples
 
