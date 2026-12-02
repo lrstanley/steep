@@ -104,7 +104,7 @@ func (s *Session) startProcess(cmd *exec.Cmd) (*pty.PTY, error) {
 	if err = pt.Start(cmd); err != nil {
 		return nil, fmt.Errorf("reel: Exec: %w", err)
 	}
-	s.pty, s.running = pt, true
+	s.pty, s.running, s.exit = pt, true, nil
 	return pt, nil
 }
 

@@ -51,7 +51,7 @@ reel s start --name shop -- teashop
 reel s -s shop key down
 ```
 
-A session stays up for `--linger` after its program exits, 10 minutes by default, so its last screen and recording can still be read. It also stops after `--timeout` with no command driving it, 30 minutes by default, so a session that's forgotten, such as by an agent that stopped part way, doesn't run for good. Listing sessions doesn't count as driving one. `--timeout 0` keeps it up until `reel s stop`.
+A session stays up for `--linger` after its program exits, 10 minutes by default, so its last screen and recording can still be read. Once the program has exited, a `wait` for what isn't on its last screen fails right away, with the exit status, rather than timing out. It also stops after `--timeout` with no command driving it, 30 minutes by default, so a session that's forgotten, such as by an agent that stopped part way, doesn't run for good. Listing sessions doesn't count as driving one. `--timeout 0` keeps it up until `reel s stop`.
 
 ## Seeing the screen in color
 

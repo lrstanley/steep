@@ -259,6 +259,14 @@ func TestSessionExited(t *testing.T) {
 	if !errors.As(err, &lerr) || lerr.Code != CodeExited {
 		t.Errorf("type after exit = %v, want exited", err)
 	}
+	// A wait for what the program left on the screen still works, and one for
+	// what it never will show fails rather than timing out.
+	call(t, dir, Request{Op: OpWait, Wait: &Wait{Text: "exit 3", Timeout: time.Minute}})
+	resp, err := Call(t.Context(), dir, "sh", Request{Op: OpWait, Wait: &Wait{Text: "never", Timeout: time.Minute}})
+	if !errors.As(err, &lerr) || lerr.Code != CodeExited || !strings.Contains(err.Error(), "status 3") ||
+		resp == nil || !strings.Contains(resp.Text, "exit 3") {
+		t.Errorf("wait after exit = %+v, %v, want exited with the screen", resp, err)
+	}
 	select {
 	case err = <-done:
 		if err != nil {

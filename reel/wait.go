@@ -351,7 +351,8 @@ type WaitResult struct {
 }
 
 // WaitError is the error of a wait that ended before what it waited for,
-// because its context was done or the session closed.
+// because its context was done, the session closed, or the session's
+// program exited.
 type WaitError struct {
 	// Wait names what was waited for, such as `contains ["$ "]`, "settle",
 	// or "idle". A settle that ends while the regions of [SettleOnly] are
@@ -359,12 +360,26 @@ type WaitError struct {
 	Wait string
 	// Last is the screen text the wait saw last, empty for "idle".
 	Last string
-	// Err is why the wait ended: the cause of its context, or [ErrClosed].
+	// Err is why the wait ended: the cause of its context, [ErrClosed], or
+	// an [*ExitError].
 	Err error
 }
 
 func (e *WaitError) Error() string { return "reel: wait for " + e.Wait + ": " + e.Err.Error() }
 func (e *WaitError) Unwrap() error { return e.Err }
+
+// ExitError is why a wait ended when the session's program exited first:
+// when an [Exit] event has been recorded, and [Exec] has started no process
+// since. The program's output is all on the screen by then, so waiting
+// longer would show nothing more.
+type ExitError struct {
+	// Status is the exit status the [Exit] event records.
+	Status int
+}
+
+func (e *ExitError) Error() string {
+	return fmt.Sprintf("reel: program exited with status %d", e.Status)
+}
 
 // screenRead is the screen as a wait last read it.
 type screenRead struct {
@@ -375,13 +390,16 @@ type screenRead struct {
 	// screen is a copy of the screen, read in place of the text for a wait
 	// that matches regions on it.
 	screen *vt.Buffer
+	// exit is the session's [*ExitError] as of the read, nil while its
+	// program has not exited.
+	exit error
 }
 
 // readScreen updates r from the terminal, reading the text, or with
 // withScreen a copy of the screen in place of it, only when the grid or
 // cursor row changed since r was read, and reports whether it did. It holds
-// s.mu, so the terminal has every recorded event's bytes. out, if not nil,
-// is updated from the same read.
+// s.mu, so the terminal has every recorded event's bytes, and r.exit is
+// read with them. out, if not nil, is updated from the same read.
 func (s *Session) readScreen(r *screenRead, withScreen bool, out *outputMark) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -395,9 +413,10 @@ func (s *Session) readScreen(r *screenRead, withScreen bool, out *outputMark) (b
 	}
 	gen, row := s.term.GridGeneration(), s.term.Cursor().Y
 	if r.read && gen == r.gen && row == r.CursorRow {
+		r.exit = s.exit
 		return false, nil
 	}
-	*r = screenRead{CursorRow: row, read: true, gen: gen}
+	*r = screenRead{CursorRow: row, read: true, gen: gen, exit: s.exit}
 	if withScreen {
 		r.screen = s.term.Screen()
 	} else {
@@ -453,18 +472,26 @@ func (s *Session) await(ctx context.Context, timer *time.Timer, step func(fired 
 // recorded through the session changes it; changes made through
 // [Session.Terminal] are not seen until the next event. It returns a
 // [*WaitError] when ctx is done or the session closes first; pass a context
-// with a deadline to time out.
+// with a deadline to time out. Once the program has exited (see
+// [ExitError]), the screen is checked once more, and if cond does not hold
+// on it, the wait ends with a [*WaitError] wrapping the [*ExitError].
 func (s *Session) Wait(ctx context.Context, cond Condition) (WaitResult, error) {
 	var r screenRead
 	var res WaitResult
 	err := s.await(ctx, nil, func(bool) (bool, error) {
 		changed, err := s.readScreen(&r, false, nil)
-		if err != nil || !changed {
+		if err != nil {
 			return false, err
 		}
-		matches, ok := cond.Check(r.ScreenText)
-		res = WaitResult{Text: r.Text, Matches: matches}
-		return ok, nil
+		if changed {
+			matches, ok := cond.Check(r.ScreenText)
+			res = WaitResult{Text: r.Text, Matches: matches}
+			if ok {
+				return true, nil
+			}
+		}
+		// The screen is the last check's, which did not hold.
+		return false, r.exit
 	})
 	if err != nil {
 		return WaitResult{}, &WaitError{Wait: cond.String(), Last: r.Text, Err: err}
@@ -479,7 +506,10 @@ func (s *Session) Wait(ctx context.Context, cond Condition) (WaitResult, error) 
 // way through a sequence the program is still writing, such as a Kitty image
 // sent in several writes; once quiet passes with no more of it, the wait
 // ends all the same. It sees changes as [Session.Wait] does, and returns a
-// [*WaitError] when ctx is done or the session closes first.
+// [*WaitError] when ctx is done or the session closes first. Once the
+// program has exited (see [ExitError]), the screen does not change again,
+// so it is settled at once, unless the regions of [SettleOnly] are not on
+// it: then the wait ends with a [*WaitError] wrapping the [*ExitError].
 //
 // [SettleIgnore] leaves out changes to part of the screen, such as a clock,
 // and [SettleOnly] watches only part of it.
@@ -504,6 +534,15 @@ func (s *Session) WaitSettle(ctx context.Context, quiet time.Duration, opts ...S
 		if err != nil {
 			return false, err
 		}
+		if changed {
+			watch.cover(&view)
+		}
+		if view.exit != nil {
+			if !watch.shows(view) {
+				return false, view.exit
+			}
+			return true, nil
+		}
 		if output.partial {
 			timer.Reset(quiet)
 			fired = false
@@ -511,7 +550,6 @@ func (s *Session) WaitSettle(ctx context.Context, quiet time.Duration, opts ...S
 		if !changed {
 			return fired && watch.shows(view), nil
 		}
-		watch.cover(&view)
 		switch {
 		case !watch.shows(view):
 			// Nothing to watch is not settled, so the quiet time starts
@@ -680,7 +718,8 @@ func (s *Session) notePaintLocked(before paintState) {
 // and focus reporting), and synchronized output does not hold the screen.
 // A program that only queries the terminal has not painted, and neither do
 // the session's own changes, such as a resize. It returns a [*WaitError]
-// when ctx is done or the session closes first.
+// when ctx is done or the session closes first, or wrapping an [*ExitError]
+// when the program exits (see [ExitError]) without having painted.
 func (s *Session) WaitPainted(ctx context.Context) error {
 	err := s.await(ctx, nil, func(bool) (bool, error) {
 		s.mu.Lock()
@@ -688,7 +727,10 @@ func (s *Session) WaitPainted(ctx context.Context) error {
 		if s.closed.Load() {
 			return false, ErrClosed
 		}
-		return s.painted, nil
+		if s.painted {
+			return true, nil
+		}
+		return false, s.exit
 	})
 	if err != nil {
 		return &WaitError{Wait: "paint", Err: err}
@@ -696,15 +738,16 @@ func (s *Session) WaitPainted(ctx context.Context) error {
 	return nil
 }
 
-// outputState returns the terminal's output count and whether
-// synchronized output holds its screen, under s.mu.
-func (s *Session) outputState() (seq uint64, held bool, err error) {
+// outputState returns the terminal's output count, whether synchronized
+// output holds its screen, and whether the program has exited (see
+// [ExitError]), under s.mu.
+func (s *Session) outputState() (seq uint64, held, exited bool, err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.closed.Load() {
-		return 0, false, ErrClosed
+		return 0, false, false, ErrClosed
 	}
-	return s.term.OutputSeq(), s.term.Held(), nil
+	return s.term.OutputSeq(), s.term.Held(), s.exit != nil, nil
 }
 
 // WaitIdle waits for the program to finish responding to something, such
@@ -713,8 +756,9 @@ func (s *Session) outputState() (seq uint64, held bool, err error) {
 // for quiet. Output written while synchronized output holds the screen
 // counts once the hold ends. With no output shown newer than since after
 // limit, it returns nil without waiting longer; once there is, only quiet
-// ends it. It returns a [*WaitError] when ctx is done or the session closes
-// first.
+// ends it. A program that has exited (see [ExitError]) writes no more, so
+// it is idle, and the wait returns nil at once. It returns a [*WaitError]
+// when ctx is done or the session closes first.
 func (s *Session) WaitIdle(ctx context.Context, since uint64, quiet, limit time.Duration) error {
 	// The timer runs to limit until there is output, then to quiet after
 	// each output.
@@ -722,9 +766,9 @@ func (s *Session) WaitIdle(ctx context.Context, since uint64, quiet, limit time.
 	defer timer.Stop()
 	output := false
 	err := s.await(ctx, timer, func(fired bool) (bool, error) {
-		seq, held, err := s.outputState()
-		if err != nil {
-			return false, err
+		seq, held, exited, err := s.outputState()
+		if err != nil || exited {
+			return exited, err
 		}
 		if seq != since && !held {
 			since, output = seq, true

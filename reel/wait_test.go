@@ -249,6 +249,73 @@ func TestSessionWaitClosed(t *testing.T) {
 	}
 }
 
+// exitLater records the program exiting with status after d, in the
+// background, as [Exec] does once its output is written.
+func exitLater(s *Session, d time.Duration, status int) {
+	go func() {
+		time.Sleep(d)
+		_ = s.change(func() (Event, error) { return Exit{Status: status}, nil })
+	}()
+}
+
+// TestSessionWaitExit checks that waits end once the program exits, failing
+// with an [ExitError] only when what they wait for is not on the screen it
+// left.
+func TestSessionWaitExit(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		s := openTest(t, 10, 2)
+		write(t, s, "crashed")
+		exitLater(s, 20*time.Millisecond, 3)
+		start := time.Now()
+		_, err := s.Wait(t.Context(), Contains("never"))
+		if elapsed := time.Since(start); elapsed != 20*time.Millisecond {
+			t.Fatalf("Wait returned after %s, want at the exit", elapsed)
+		}
+		var werr *WaitError
+		var exit *ExitError
+		if !errors.As(err, &werr) || !errors.As(err, &exit) || exit.Status != 3 {
+			t.Fatalf("Wait = %v, want a WaitError wrapping ExitError{3}", err)
+		}
+		if !strings.Contains(werr.Last, "crashed") {
+			t.Fatalf("WaitError.Last = %q, want the last screen", werr.Last)
+		}
+		if want := `reel: wait for contains ["never"]: reel: program exited with status 3`; err.Error() != want {
+			t.Fatalf("Error = %q, want %q", err, want)
+		}
+
+		// Waits started after the exit see the screen it left, and end at once.
+		if _, err = s.Wait(t.Context(), Contains("crashed")); err != nil {
+			t.Fatalf("Wait for what is on the screen = %v", err)
+		}
+		if _, err = s.Wait(t.Context(), NotContains("never")); err != nil {
+			t.Fatalf("Wait for what is not on the screen = %v", err)
+		}
+		if _, err = s.Wait(t.Context(), Contains("never")); !errors.As(err, &exit) {
+			t.Fatalf("Wait after the exit = %v, want an ExitError", err)
+		}
+		if text, serr := s.WaitSettle(t.Context(), time.Hour); serr != nil || !strings.HasPrefix(text, "crashed") {
+			t.Fatalf("WaitSettle = %q, %v, want the screen at once", text, serr)
+		}
+		if _, err = s.WaitSettle(t.Context(), time.Hour, SettleOnly(region.Text("never"))); !errors.As(err, &exit) {
+			t.Fatalf("WaitSettle on regions not on the screen = %v, want an ExitError", err)
+		}
+		if err = s.WaitIdle(t.Context(), s.Terminal().OutputSeq(), time.Hour, time.Hour); err != nil {
+			t.Fatalf("WaitIdle = %v, want an exited program to be idle", err)
+		}
+		if time.Since(start) != 20*time.Millisecond {
+			t.Fatalf("waits after the exit took %s, want none", time.Since(start)-20*time.Millisecond)
+		}
+
+		// A program that exits without painting has not painted.
+		blank := openTest(t, 10, 2)
+		exitLater(blank, 10*time.Millisecond, 0)
+		if err = blank.WaitPainted(t.Context()); !errors.As(err, &exit) || exit.Status != 0 {
+			t.Fatalf("WaitPainted = %v, want an ExitError", err)
+		}
+	})
+}
+
 func TestSessionWaitSettle(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

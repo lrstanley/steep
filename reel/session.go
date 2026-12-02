@@ -61,6 +61,9 @@ type Session struct {
 	// Both are guarded by mu.
 	pty     *pty.PTY
 	running bool
+	// exit is the [*ExitError] of the last [Exit] recorded, nil until one is
+	// and again once [Exec] starts another process. Guarded by mu.
+	exit error
 	// scrollOnInput is [WithScrollOnInput].
 	scrollOnInput bool
 	// noQueries disables recording [QueryKind] annotations.
@@ -430,6 +433,9 @@ func (s *Session) change(fn func() (Event, error)) error {
 	}
 	if ev != nil {
 		s.timeline.append(ev)
+	}
+	if e, ok := ev.(Exit); ok {
+		s.exit = &ExitError{Status: e.Status}
 	}
 	return nil
 }

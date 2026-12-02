@@ -249,6 +249,32 @@ func TestExecExitStatus(t *testing.T) {
 	}
 }
 
+// TestExecWaitExit checks that a wait ends when the process exits, and
+// that only the process running when it checks counts: a new one runs until
+// it exits too.
+func TestExecWaitExit(t *testing.T) {
+	t.Parallel()
+	s := openTest(t, 20, 2)
+	p := execTest(t.Context(), t, s, bash(t, `printf crashed; exit 3`))
+	_, err := s.Wait(t.Context(), Contains("never"))
+	var werr *WaitError
+	var exit *ExitError
+	if !errors.As(err, &werr) || !errors.As(err, &exit) || exit.Status != 3 || !strings.Contains(werr.Last, "crashed") {
+		t.Fatalf("Wait = %v, want a WaitError wrapping ExitError{3} with the last screen", err)
+	}
+	wait(t, p, 3)
+
+	p = execTest(t.Context(), t, s, bash(t, `stty -echo; read -r; printf ' next'`))
+	go func() {
+		time.Sleep(50 * ms)
+		_ = s.Type("\r")
+	}()
+	if _, err = s.Wait(t.Context(), Contains("next")); err != nil {
+		t.Fatalf("Wait on the next process = %v", err)
+	}
+	wait(t, p, 0)
+}
+
 func TestExecRejects(t *testing.T) {
 	t.Parallel()
 	s := openTest(t, 20, 1)

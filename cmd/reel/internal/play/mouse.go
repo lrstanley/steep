@@ -41,7 +41,12 @@ func (t target) resolve(ctx context.Context, s *reel.Session, what string) (imag
 		defer cancel()
 		res, err := s.Wait(wctx, t.find)
 		var werr *reel.WaitError
-		if errors.As(err, &werr) && ctx.Err() == nil && errors.Is(werr.Err, context.DeadlineExceeded) {
+		var exit *reel.ExitError
+		switch {
+		case !errors.As(err, &werr) || ctx.Err() != nil:
+		case errors.As(err, &exit):
+			return p, fmt.Errorf("%s: %s is not on the screen, and the program exited with status %d; the screen was:\n%s\n%w", what, t.find, exit.Status, TrimScreen(werr.Last), err)
+		case errors.Is(werr.Err, context.DeadlineExceeded):
 			return p, fmt.Errorf("%s: %s is not on the screen after %v; the screen was:\n%s\n%w", what, t.find, t.timeout, TrimScreen(werr.Last), err)
 		}
 		if err != nil {

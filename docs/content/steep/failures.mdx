@@ -39,6 +39,8 @@ The output on this page is real. Each is from a test in [`failures_test.go`](htt
 
 The message says what the wait wanted, and shows the screen as it was. Compare the two. The default timeout is 2s, so a slow program can hit this, and `STEEP_TIMEOUT` raises it.
 
+A command run with `NewExecHarness` that exits during a wait doesn't wait out the timeout. The wait fails right away, and the message says `program exited with status N`.
+
 <Demo src="fail-wait.webp" alt="A recording that moves down a row, then ends on a FAIL card with the wait's message" cast="fail-wait.cast" />
 
 <include cwd lang="console">fixtures/TestFailWait.output</include>

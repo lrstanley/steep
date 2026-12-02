@@ -290,6 +290,34 @@ Wait+Screen@200ms /never/
 	}
 }
 
+// TestRunWaitExit checks that a Wait ends when the shell exits, rather than
+// at its timeout, and reports the exit status and the screen.
+func TestRunWaitExit(t *testing.T) {
+	if _, err := exec.LookPath("bash"); err != nil || runtime.GOOS == "windows" {
+		t.Skip("needs bash on a pseudo-terminal")
+	}
+	start := time.Now()
+	_, _, err := runTape(t, `
+Output "%s/out.snap"
+Set Shell bash
+Set TypingSpeed 0
+Type "echo bye; exit 3" Enter
+Wait+Screen@1m /never/
+`)
+	var terr *syntax.Error
+	var exit *reel.ExitError
+	if !errors.As(err, &terr) || !errors.As(err, &exit) || exit.Status != 3 {
+		t.Fatalf("error = %v, want a *syntax.Error wrapping a *reel.ExitError with status 3", err)
+	}
+	if terr.Pos.Line != 6 || !strings.Contains(err.Error(), "wait for /never/ on the screen failed: the program exited with status 3") ||
+		!strings.Contains(err.Error(), "bye") {
+		t.Errorf("error = %v, want one at line 6 with the screen", err)
+	}
+	if elapsed := time.Since(start); elapsed > 30*time.Second {
+		t.Errorf("Run took %v, want the Wait to end at the exit", elapsed)
+	}
+}
+
 // TestRunRejects checks the errors Run returns before running anything.
 func TestRunRejects(t *testing.T) {
 	tests := []struct {

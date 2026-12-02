@@ -494,11 +494,14 @@ func (srv *server) wait(ctx context.Context, w *Wait) *Response {
 // err.
 func waited(text string, err error, timeout time.Duration) *Response {
 	var werr *reel.WaitError
+	var exit *reel.ExitError
 	switch {
 	case err == nil:
 		return &Response{Text: play.TrimScreen(text)}
 	case errors.As(err, &werr) && errors.Is(werr.Err, context.DeadlineExceeded):
 		return &Response{Error: fmt.Sprintf("wait for %s timed out after %v", werr.Wait, timeout), Code: CodeTimeout, Text: play.TrimScreen(werr.Last)}
+	case errors.As(err, &werr) && errors.As(err, &exit):
+		return &Response{Error: fmt.Sprintf("wait for %s failed: the program exited with status %d", werr.Wait, exit.Status), Code: CodeExited, Text: play.TrimScreen(werr.Last)}
 	}
 	return failed(err)
 }

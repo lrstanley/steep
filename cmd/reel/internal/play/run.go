@@ -88,8 +88,9 @@ func WithoutRecording() RunOption {
 // [reel.Record] as the commands run.
 //
 // Timing is wall-clock: Sleep and typing really wait. An error from a
-// command is a [*syntax.Error] at its position; a Wait that times out wraps
-// the [*reel.WaitError], and reports the screen it last saw. Once the
+// command is a [*syntax.Error] at its position; a Wait that times out, or
+// that the program exits during, wraps the [*reel.WaitError], and reports
+// the screen it last saw. Once the
 // session is open, the Result holds its timeline even when Run fails.
 //
 // The screen is Columns by Rows when both are set. Otherwise it is the
@@ -504,11 +505,16 @@ func (c waitStep) run(ctx context.Context, r *runner) error {
 	defer cancel()
 	_, err := r.s.Wait(wctx, cond)
 	var werr *reel.WaitError
-	if errors.As(err, &werr) && ctx.Err() == nil && errors.Is(werr.Err, context.DeadlineExceeded) {
-		what := cond.String()
-		if c.screen {
-			what += " on the screen"
-		}
+	var exit *reel.ExitError
+	what := cond.String()
+	if c.screen {
+		what += " on the screen"
+	}
+	switch {
+	case !errors.As(err, &werr) || ctx.Err() != nil:
+	case errors.As(err, &exit):
+		return fmt.Errorf("wait for %s failed: the program exited with status %d; the screen was:\n%s\n%w", what, exit.Status, TrimScreen(werr.Last), err)
+	case errors.Is(werr.Err, context.DeadlineExceeded):
 		return fmt.Errorf("wait for %s timed out after %v; the screen was:\n%s\n%w", what, c.timeout, TrimScreen(werr.Last), err)
 	}
 	return err

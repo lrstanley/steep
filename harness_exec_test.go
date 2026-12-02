@@ -55,6 +55,24 @@ func TestExecHarness(t *testing.T) {
 	h.Assert("7 50")
 }
 
+// TestExecHarnessWaitExit checks that a wait ends when the command exits,
+// rather than at its timeout, and says so with the last screen.
+func TestExecHarnessWaitExit(t *testing.T) {
+	t.Parallel()
+	tb := &fakeTB{TB: t}
+	h := NewExecHarness(tb, bash(t, `echo crashed; exit 3`), WithIgnoreEnv(true), WithWindowSize(40, 2))
+	start := time.Now()
+	runFailing(func() { h.Wait("never", WithTimeout(time.Minute)) })
+	if elapsed := time.Since(start); elapsed > 30*time.Second {
+		t.Errorf("Wait took %v, want it to end at the exit", elapsed)
+	}
+	errs := strings.Join(tb.errors(), "\n")
+	if !strings.Contains(errs, `Wait("never")`) || !strings.Contains(errs, "program exited with status 3") ||
+		!strings.Contains(errs, "crashed") {
+		t.Fatalf("errors = %q, want the reason, the exit status, and the last screen", errs)
+	}
+}
+
 // TestExecHarnessEnv checks where each color and other variable comes from.
 func TestExecHarnessEnv(t *testing.T) {
 	t.Setenv("STEEP_EXEC_HOST", "host")

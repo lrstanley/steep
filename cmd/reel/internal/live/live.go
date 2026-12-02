@@ -103,7 +103,7 @@ type Wait struct {
 // Error codes of a [Response].
 const (
 	CodeTimeout = "timeout" // A wait timed out; Text is the last screen.
-	CodeExited  = "exited"  // The program has exited, so it takes no input.
+	CodeExited  = "exited"  // The program has exited, so it takes no input, and a wait for what is not on its last screen fails; Text is that screen.
 	CodeInvalid = "invalid" // The request is malformed.
 	CodeFailed  = "failed"  // Anything else.
 )
@@ -140,7 +140,8 @@ type Info struct {
 type Error struct {
 	Code    string
 	Message string
-	// Screen is the last screen a wait that timed out saw.
+	// Screen is the last screen a wait that timed out, or that the program
+	// exited during, saw.
 	Screen string
 }
 

@@ -19,6 +19,8 @@ Wait+Screen "Sencha"
 
 If it's only slow, `Set WaitTimeout 60s`, or `Wait@60s` for one command.
 
+If the program exits during a `Wait`, the `Wait` fails right away, with the exit status and the screen it left, rather than timing out.
+
 ## `unexpected "Typ" after Set`
 
 A word that isn't a command is an argument of the command before it, so a misspelled command is reported there, with the command it likely meant:
