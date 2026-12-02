@@ -182,6 +182,8 @@ type compiler struct {
 	open      int
 	shotNames map[string]syntax.Pos
 	marks     []syntax.Token
+	// assertions is set by [WithAssertions].
+	assertions bool
 }
 
 // command is how a command compiles.
@@ -348,6 +350,10 @@ func builtins() map[string]command {
 		"Hover":      {compile: (*compiler).hover},
 		"Drag":       {mods: true, at: true, compile: (*compiler).drag},
 		"Wheel":      {mods: true, at: true, compile: (*compiler).wheel},
+		// Known everywhere, so a tape that has them fails rather than
+		// reading them as text, but run only [WithAssertions].
+		"Assert":       {mods: true, at: true, compile: (*compiler).assert},
+		"AssertAbsent": {mods: true, at: true, compile: (*compiler).assert},
 	}
 	for name := range keyNames {
 		cmds[name] = command{at: true, compile: (*compiler).key}

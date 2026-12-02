@@ -161,7 +161,7 @@ A `.cast` is small, so it can be checked in, and the docs build doesn't need you
 
 VHS can write the screen as text, to compare with a file you keep, but it still records the whole tape through the browser to do it.
 
-[`reel test`](/cli/test) runs tapes and renders nothing, so it's fast. A `Wait` that times out fails the tape, `Snapshot NAME` compares the screen with a golden file, and `--update` writes them. The exit code is 3 when a tape fails, so it works in CI as is, and `--artifacts` writes a `.cast` and a GIF of each failure, to open in the inspector.
+[`reel test`](/cli/test) runs tapes and renders nothing, so it's fast. A `Wait` that times out or an `Assert` that fails fails the tape, `Snapshot NAME` compares the screen with a golden file, and `--update` writes them. The exit code is 3 when a tape fails, so it works in CI as is, and `--artifacts` writes a `.cast` and a GIF of each failure, to open in the inspector.
 
 ```console
 reel test tests/ --artifacts out/

@@ -3,7 +3,7 @@ title: Test with tapes
 description: Run tapes as tests, with waits and golden files, no code needed.
 ---
 
-`reel test` runs tapes without writing their outputs. A tape fails at the first command that does: a `Wait` that times out, a `Snapshot` that differs, or any other error.
+`reel test` runs tapes without writing their outputs. A tape fails at the first command that does: a `Wait` that times out, an `Assert` or `AssertAbsent` that fails, a `Snapshot` that differs, or any other error.
 
 ```tape title="tests/shop.tape"
 Set Columns 72
@@ -30,6 +30,36 @@ The tape's exit code is [3](/cli/configuration#exit-codes) if any tape failed, s
 reel test tests/ --update
 git diff tests/testdata
 ```
+
+## Assertions
+
+`Assert` is a `Wait` that fails the tape as an assertion: it passes as soon as its pattern shows, and fails if it hasn't by `WaitTimeout`, or the `@TIMEOUT` it's given. `AssertAbsent` is the opposite. On its own it fails if the pattern is on the screen now, and with `@DUR` if it shows at any point during that time, such as an error that flashes up after a keypress:
+
+```tape
+Type "teashop --offline" Enter
+Assert "Sencha"
+Down
+AssertAbsent@2s /error|panic/
+```
+
+Both take a `"string"`, matched as is, or a `/regexp/`, and check the whole screen, or with `+Line` the cursor's line, each line without its trailing spaces. That differs from `Wait`, which checks the cursor's line unless told `+Screen`, as VHS does. `AssertAbsent@DUR` checks the screen each time it changes, as `Wait` does, so a frame drawn and replaced before reel checks can slip past.
+
+After the pattern, style words check how the text is drawn, not just that it's there. `Fg` and `Bg` take a color, as a palette number such as `9` or as `"#rrggbb"`, and `Bold`, `Faint`, `Italic`, `Underline`, `Reverse`, `Strikethrough`, and `Blink` are attributes the text must have. Every cell of the text needs the whole style:
+
+```tape
+Assert "connection refused" Fg 1 Bold
+Assert "> Sencha" Reverse
+AssertAbsent "Matcha" Reverse
+```
+
+A palette color matches only that palette color, and an RGB one only that RGB color, since the palette's colors depend on the theme. A failure says what style the text had instead:
+
+```text
+assertion failed: "connection refused" styled fg 1, bold on the screen did not show within 15s
+found "connection refused" at row 4, col 2 with fg 8; want fg 1, bold
+```
+
+`reel run` rejects both, as it does `Snapshot`. Pass `--skip Assert --skip AssertAbsent` to run a test tape as a demo.
 
 ## Artifacts
 

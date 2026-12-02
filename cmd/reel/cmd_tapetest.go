@@ -30,7 +30,8 @@ type TestCmd struct {
 }
 
 // Run runs each tape. A tape fails at the first command that does: a Wait
-// that times out, a Snapshot that differs, or any other error.
+// that times out, an Assert or AssertAbsent that fails, a Snapshot that
+// differs, or any other error.
 func (c *TestCmd) Run(ctx context.Context) error {
 	paths, err := tapesIn(c.Paths)
 	if err != nil {
@@ -103,6 +104,7 @@ func (c *TestCmd) writeArtifacts(ctx context.Context, path string, res *play.Res
 func testCommands(path string, update bool) []play.CompileOption {
 	golden := filepath.Join(filepath.Dir(path), "testdata", strings.TrimSuffix(filepath.Base(path), filepath.Ext(path)))
 	return []play.CompileOption{
+		play.WithAssertions(),
 		play.WithCommand("Snapshot", func(cmd tape.Command) (play.Step, error) {
 			return snapshot(cmd, golden, update)
 		}),

@@ -7,7 +7,7 @@ description: Run tapes as tests.
 reel test [flags] <paths> ...
 ```
 
-Runs tapes, and directories of `*.tape` files, without writing their outputs. A failed `Wait` or `Snapshot` fails the tape, and any failed tape makes the exit code [3](/cli/configuration#exit-codes).
+Runs tapes, and directories of `*.tape` files, without writing their outputs. A failed `Wait`, [`Assert`, `AssertAbsent`](/cli/test#assertions), or `Snapshot` fails the tape, and any failed tape makes the exit code [3](/cli/configuration#exit-codes).
 
 | Flag | Is |
 | --- | --- |

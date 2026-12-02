@@ -95,6 +95,10 @@
 //     up to the timeout (Set WaitTimeout's without one). A timeout is an
 //     error that reports the screen.
 //
+//   - Assert, AssertAbsent (reel): check the screen, with
+//     [WithAssertions] only, as reel test compiles tapes; without, they
+//     are errors.
+//
 //   - Hide, Show: Hide cuts what follows out of the recording, until Show
 //     (see [effects.Hide]). A tape that is hidden from its start to its end
 //     is an error, as is Hide with a .cast output, which holds the

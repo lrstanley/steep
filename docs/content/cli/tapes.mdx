@@ -196,6 +196,8 @@ reel adds these:
 | `EndCaption`, `EndCallout` | Ends the caption or callout that shows |
 | `Click`, `Hover`, `Drag`, `Wheel` | Uses the mouse on a cell or on text. See [Mouse](/cli/tapes#mouse). |
 | `Resize COLUMNS ROWS` | Resizes the terminal. See [Resizing](/cli/tapes#resizing). |
+| `Assert[+Screen\|+Line][@TIMEOUT] PATTERN [STYLE]` | Fails unless the pattern shows in time, in `reel test` only. See [Assertions](/cli/test#assertions). |
+| `AssertAbsent[+Screen\|+Line][@DUR] PATTERN [STYLE]` | Fails if the pattern shows, now or during `DUR`, in `reel test` only |
 | `Snapshot NAME` | Compares the screen with `testdata/<tape>/NAME.snap`, in `reel test` only |
 
 ### Settings
@@ -208,7 +210,7 @@ The ones in the [configuration table](/cli/configuration) can also be set from a
 | `Width`, `Height` | The image's size in pixels, which the screen is fitted to |
 | `Columns`, `Rows` | The screen's size in cells, instead |
 | `TypingSpeed` | The default pause after each key typed |
-| `WaitTimeout` | How long a `Wait` may take. The default is 15s. |
+| `WaitTimeout` | How long a `Wait` or `Assert` may take. The default is 15s. |
 | `WaitPattern` | What a plain `Wait` looks for |
 
 `--deny` and `--skip` fail or ignore any command, including reel's.
@@ -257,6 +259,7 @@ And some are treated differently, each with a warning:
 | `Click`, `Hover`, `Drag`, `Wheel` | The [mouse](/cli/tapes#mouse), at a cell or at text on the screen |
 | `Wait "text"` | `Wait` for a string as is, as well as a `/regexp/` |
 | `Highlight "SPEC"`, `Zoom "SPEC"`, `Redact "SPEC"` | [Effects](/cli/effects), as their flags take them |
+| `Assert`, `AssertAbsent` | Check the screen, and its colors, in [`reel test`](/cli/test#assertions) only |
 | `Snapshot NAME` | Compares the screen, in [`reel test`](/cli/test) only |
 
 ### Configuration
