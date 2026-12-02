@@ -8,10 +8,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"strconv"
 	"strings"
 	"time"
+
+	"getsteep.dev/steep/cmd/reel/internal/suggest"
 )
 
 // Command is a command of a tape, as written: Wait+Screen@5s /ready/ is
@@ -88,7 +91,7 @@ func parse(name, src string, opts []Option) ([]Command, error) {
 		tok := p.next()
 		if !p.isCommand(tok) {
 			if tok.Kind == Word {
-				p.errorf(tok.Pos, "unknown command %q", tok.Text)
+				p.errorf(tok.Pos, "unknown command %q%s", tok.Text, suggest.DidYouMean(tok.Text, maps.Keys(p.cfg.commands)))
 			} else {
 				p.errorf(tok.Pos, "expected a command, got %q", tok.Text)
 			}

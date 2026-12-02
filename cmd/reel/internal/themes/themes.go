@@ -16,6 +16,7 @@ import (
 	"slices"
 	"strings"
 
+	"getsteep.dev/steep/cmd/reel/internal/suggest"
 	"getsteep.dev/steep/reel/render"
 	tint "github.com/lrstanley/bubbletint/v2"
 )
@@ -37,6 +38,16 @@ func Resolve(theme string) (render.Palette, error) {
 	}
 	if !errors.Is(err, os.ErrNotExist) {
 		return render.Palette{}, fmt.Errorf("theme %q: %w", theme, err)
+	}
+	names := func(yield func(string) bool) {
+		for _, t := range tint.DefaultTints() {
+			if !yield(t.DisplayName) {
+				return
+			}
+		}
+	}
+	if hint := suggest.DidYouMean(theme, names); hint != "" {
+		return render.Palette{}, fmt.Errorf("unknown theme %q%s", theme, hint)
 	}
 	return render.Palette{}, fmt.Errorf("unknown theme %q: not a theme name (see \"reel themes\"), a file, or JSON", theme)
 }

@@ -19,6 +19,18 @@ Wait+Screen "Sencha"
 
 If it's only slow, `Set WaitTimeout 60s`, or `Wait@60s` for one command.
 
+## `unexpected "Typ" after Set`
+
+A word that isn't a command is an argument of the command before it, so a misspelled command is reported there, with the command it likely meant:
+
+```text
+error: tape: demo.tape:4:1: unexpected "Typ" after Set, did you mean "Type"?
+  4 | Typ "make install" Enter
+    | ^
+```
+
+[`reel check`](/cli/commands/check) finds every error in a tape like this one without running it.
+
 ## `unexpected character ':'`
 
 A label with a `:` has to be quoted, as in `Mark "brew:start"`.

@@ -85,7 +85,7 @@ func main() {
 		return
 	}
 	if msg := err.Error(); msg != "" {
-		fmt.Fprintf(os.Stderr, "error: %s\n", msg)
+		writeError(os.Stderr, err)
 	}
 	if hint := hintFor(err); hint != "" {
 		fmt.Fprintf(os.Stderr, "hint: %s\n", hint)

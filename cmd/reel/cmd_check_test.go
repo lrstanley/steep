@@ -47,7 +47,7 @@ func TestCheck(t *testing.T) {
 	for _, tt := range tests {
 		var b strings.Builder
 		c := &CheckCmd{Strict: tt.strict}
-		if ok := c.check(&b, tt.path, reel.Limits{}); ok != tt.ok {
+		if ok := c.check(&b, sources{}, tt.path, reel.Limits{}); ok != tt.ok {
 			t.Errorf("check %s strict=%v = %v, want %v\n%s", tt.path, tt.strict, ok, tt.ok, b.String())
 		}
 		for _, want := range tt.want {

@@ -42,12 +42,14 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"maps"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	"getsteep.dev/steep/cmd/reel/internal/suggest"
 	"getsteep.dev/steep/cmd/reel/internal/themes"
 	"getsteep.dev/steep/reel"
 	"getsteep.dev/steep/reel/effects"
@@ -130,6 +132,9 @@ func Region(s string) (region.Region, error) {
 		return region.Regexp(re), nil
 	case "env":
 		return region.Env(v), nil
+	}
+	if hint := suggest.DidYouMean(kind, slices.Values([]string{"row", "rows", "cells", "text", "re", "env"})); hint != "" {
+		return nil, fmt.Errorf("unknown region %q%s", kind, hint)
 	}
 	return nil, fmt.Errorf("unknown region %q, want row, rows, cells, text, re, or env", kind)
 }
@@ -269,7 +274,7 @@ func options[O any](opts map[string]string, readers map[string]func(v string) (O
 	for k, v := range opts {
 		read, ok := readers[k]
 		if !ok {
-			return nil, fmt.Errorf("unknown option %q", k)
+			return nil, fmt.Errorf("unknown option %q%s", k, suggest.DidYouMean(k, maps.Keys(readers)))
 		}
 		o, err := read(v)
 		if err != nil {

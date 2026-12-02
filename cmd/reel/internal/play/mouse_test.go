@@ -86,6 +86,7 @@ func TestParseMouse(t *testing.T) {
 		{src: `Click ""`, err: `1:7: Click: "" is not a cell X Y, a string, or a /regexp/`},
 		{src: `Click /(/`, err: "1:7: Click: error parsing regexp"},
 		{src: `Click+Up 1 1`, err: `1:7: Click+ expects Left, Middle, or Right, not "Up"`},
+		{src: `Click+Rigt 1 1`, err: `not "Rigt", did you mean "Right"?`},
 		{src: `Click+Left+Right 1 1`, err: "1:12: Click takes one of Left, Middle, or Right"},
 		{src: `Click "OK" 0`, err: "1:12: a repeat count must be at least 1, got 0"},
 		{src: `Click "OK" +`, err: "1:12: Click: + expects a whole number after it"},

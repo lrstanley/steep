@@ -183,6 +183,17 @@ func TestParseCommands(t *testing.T) {
 		{src: `Hide@1s`, err: "1:6: Hide takes no @1s"},
 		{src: `Wait+Line+Screen`, err: "1:11: Wait takes one of +Line or +Screen"},
 		{src: `Foo`, err: `1:1: unknown command "Foo"`},
+		{src: `typ "x"`, err: `1:1: unknown command "typ", did you mean "Type"?`},
+		{src: `Sleep 1 Entr`, err: `1:9: unexpected "Entr" after Sleep, did you mean "Enter"?`},
+		{src: `Set FontSiz 20`, err: `1:5: unknown setting "FontSiz", did you mean "FontSize"?`},
+		{src: `Set WaitTimout 1s`, err: `1:5: unknown setting "WaitTimout", did you mean "WaitTimeout"?`},
+		{src: `Set Shell bsh`, err: `unknown shell "bsh", did you mean "bash"?`},
+		{src: `Set Shell tcsh`, err: `unknown shell "tcsh", want one of bash, cmd,`},
+		{src: `Set WindowBar ring`, err: `unknown WindowBar "ring", did you mean "Rings"?`},
+		{src: `Set Theme Dracla`, err: `1:11: unknown theme "Dracla", did you mean "Dracula"?`},
+		{src: `Ctrl+Entr`, err: `1:6: Ctrl: "Entr" is not a key, did you mean "Enter"?`},
+		{src: `Ctrl+Shit+c`, err: `1:6: Ctrl: "Shit" is not a key, did you mean "Shift"?`},
+		{src: `Wait+screen`, err: `1:6: Wait+ expects Line or Screen, did you mean "Screen"?`},
 		{src: `"Foo"`, err: `1:1: expected a command, got "Foo"`},
 		{src: `Type ~`, err: "1:6: unexpected character '~'"},
 	}
@@ -522,6 +533,16 @@ Set FontSize 40
 		_, err = parseString(src)
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%q: error = %v, want one containing %q", src, err, want)
+		}
+	}
+}
+
+// TestOtherSettings checks that each of otherSettings, which unknown
+// settings are suggested from, is one setOther applies.
+func TestOtherSettings(t *testing.T) {
+	for _, name := range otherSettings {
+		if _, err := parseString("Set " + name + " x"); err != nil && strings.Contains(err.Error(), "unknown setting") {
+			t.Errorf("Set %s: %v", name, err)
 		}
 	}
 }

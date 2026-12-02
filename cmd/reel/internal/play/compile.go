@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -22,6 +23,7 @@ import (
 	"getsteep.dev/steep/reel/effects"
 
 	"getsteep.dev/steep/cmd/reel/internal/spec"
+	"getsteep.dev/steep/cmd/reel/internal/suggest"
 	syntax "getsteep.dev/steep/cmd/reel/internal/tape"
 	"getsteep.dev/steep/reel"
 	"getsteep.dev/steep/reel/vt"
@@ -262,7 +264,7 @@ func (c *compiler) command(cmd syntax.Command) error {
 	h, ok := c.commands[name]
 	switch {
 	case !ok:
-		return fmt.Errorf("unknown command %q", name)
+		return fmt.Errorf("unknown command %q%s", name, suggest.DidYouMean(name, maps.Keys(c.commands)))
 	case len(cmd.Mods) > 0 && !h.mods:
 		return c.errorf(cmd.Mods[0].Pos, "%s takes no +%s", name, cmd.Mods[0].Text)
 	case cmd.At != nil && !h.at:
@@ -274,9 +276,20 @@ func (c *compiler) command(cmd syntax.Command) error {
 		return err
 	}
 	if t, extra := c.take(); extra {
-		return c.errorf(t.Pos, "unexpected %q after %s", t.Text, name)
+		return c.unexpected(t, name)
 	}
 	return nil
+}
+
+// unexpected returns the error of t, an argument after those of the
+// command name. A word that misspells a command was likely meant as one,
+// so the error suggests it.
+func (c *compiler) unexpected(t syntax.Token, name string) error {
+	hint := ""
+	if t.Kind == syntax.Word {
+		hint = suggest.DidYouMean(t.Text, maps.Keys(c.commands))
+	}
+	return c.errorf(t.Pos, "unexpected %q after %s%s", t.Text, name, hint)
 }
 
 func (c *compiler) hostCommand(tok syntax.Token) {
@@ -576,7 +589,7 @@ func (c *compiler) setCommand(syntax.Command) error {
 		if warning != "" {
 			c.warnf(name.Pos, "%s", warning)
 		}
-		if err == nil && name.Text == "Shell" {
+		if err == nil && name.Text == shellSetting {
 			c.hostCommand(name)
 		}
 		return at(name.Pos, err)
@@ -608,7 +621,7 @@ func (c *compiler) source(cmd syntax.Command) error {
 	// The sourced tape's commands replace c's argument cursor, so the
 	// arguments left after Source's must be found now.
 	if t, extra := c.take(); extra {
-		return c.errorf(t.Pos, "unexpected %q after Source", t.Text)
+		return c.unexpected(t, "Source")
 	}
 	var src []byte
 	if c.root != nil {
@@ -648,7 +661,8 @@ func (c *compiler) ctrl(cmd syntax.Command) error {
 		case t.Kind == syntax.Punct || t.IsString() && len(t.Text) == 1:
 			key = strings.ToLower(t.Text)
 		default:
-			return c.errorf(t.Pos, "Ctrl: %q is not a key", t.Text)
+			names := slices.Values(append(slices.Collect(maps.Keys(keyNames)), "Alt", "Shift"))
+			return c.errorf(t.Pos, "Ctrl: %q is not a key%s", t.Text, suggest.DidYouMean(t.Text, names))
 		}
 	}
 	if key == "" {
@@ -705,7 +719,7 @@ func (c *compiler) wait(cmd syntax.Command) error {
 		case scope.Text == "Screen":
 			w.screen = true
 		case scope.Text != "Line":
-			return c.errorf(scope.Pos, "Wait+ expects Line or Screen")
+			return c.errorf(scope.Pos, "Wait+ expects Line or Screen%s", suggest.DidYouMean(scope.Text, slices.Values([]string{"Line", "Screen"})))
 		}
 	}
 	if cmd.At != nil {

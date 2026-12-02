@@ -16,6 +16,7 @@ import (
 
 	"getsteep.dev/steep/cmd/reel/internal/look"
 	"getsteep.dev/steep/cmd/reel/internal/spec"
+	"getsteep.dev/steep/cmd/reel/internal/suggest"
 	syntax "getsteep.dev/steep/cmd/reel/internal/tape"
 	"getsteep.dev/steep/cmd/reel/internal/themes"
 )
@@ -160,7 +161,14 @@ func (c *compiler) set(s *settings, name syntax.Token) (string, error) {
 		*fresh(b) = v
 		return "", err
 	}
-	return c.setOther(s, name)
+	warning, err := c.setOther(s, name)
+	if errors.Is(err, errUnknownSetting) {
+		names := slices.Concat(otherSettings, slices.Collect(maps.Keys(ints)), slices.Collect(maps.Keys(optInts)),
+			slices.Collect(maps.Keys(floats)), slices.Collect(maps.Keys(durations)), slices.Collect(maps.Keys(strs)),
+			slices.Collect(maps.Keys(flags)))
+		err = fmt.Errorf("unknown setting %q%s", name.Text, suggest.DidYouMean(name.Text, slices.Values(names)))
+	}
+	return warning, err
 }
 
 // setOther applies the settings that each read their value their own way.
@@ -168,13 +176,13 @@ func (c *compiler) setOther(s *settings, name syntax.Token) (string, error) {
 	switch name.Text {
 	case "CaptionPause":
 		return "", c.captionPause(s, name)
-	case "Shell":
+	case shellSetting:
 		v, err := c.stringArg(name)
 		if err != nil {
 			return "", err
 		}
 		if _, ok := shells[v]; !ok {
-			return "", fmt.Errorf("unknown shell %q, want one of %s", v, strings.Join(slices.Sorted(maps.Keys(shells)), ", "))
+			return "", oneOf("shell", v, slices.Sorted(maps.Keys(shells)))
 		}
 		s.shell = v
 	case "LetterSpacing":
@@ -227,7 +235,7 @@ func (c *compiler) setOther(s *settings, name syntax.Token) (string, error) {
 		case "ColorfulRight", "Rings", "RingsRight":
 			return fmt.Sprintf("WindowBar %s is drawn as Colorful", v), nil
 		default:
-			return "", fmt.Errorf("unknown WindowBar %q, want Colorful, ColorfulRight, Rings, or RingsRight", v)
+			return "", oneOf("WindowBar", v, []string{"Colorful", "ColorfulRight", "Rings", "RingsRight"})
 		}
 	case "WindowBarSize":
 		var n int
@@ -252,9 +260,32 @@ func (c *compiler) setOther(s *settings, name syntax.Token) (string, error) {
 		}
 		s.waitPattern = re
 	default:
-		return "", fmt.Errorf("unknown setting %q", name.Text)
+		return "", errUnknownSetting
 	}
 	return "", nil
+}
+
+// errUnknownSetting is the error of setOther for a setting it does not
+// apply, which set reports with the names of those it does.
+var errUnknownSetting = errors.New("unknown setting")
+
+// shellSetting is the name of Set Shell, which also makes a tape need a
+// shell (see compiler.hostCommand).
+const shellSetting = "Shell"
+
+// otherSettings are the settings of setOther.
+var otherSettings = []string{
+	"CaptionPause", shellSetting, "LetterSpacing", "Theme", "MarginFill", "Opacity", "Shadow",
+	"WindowBar", "WindowBarSize", "LoopOffset", "CursorBlink", "WaitPattern",
+}
+
+// oneOf returns the error of value, which is not one of the names of what:
+// the name it likely misspells, or else all of them.
+func oneOf(what, value string, names []string) error {
+	if hint := suggest.DidYouMean(value, slices.Values(names)); hint != "" {
+		return fmt.Errorf("unknown %s %q%s", what, value, hint)
+	}
+	return fmt.Errorf("unknown %s %q, want one of %s", what, value, strings.Join(names, ", "))
 }
 
 // fresh points *p at a new zero value, which a setting is then read into,

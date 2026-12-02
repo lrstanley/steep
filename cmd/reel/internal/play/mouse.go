@@ -9,9 +9,11 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"maps"
 	"regexp"
 	"time"
 
+	"getsteep.dev/steep/cmd/reel/internal/suggest"
 	syntax "getsteep.dev/steep/cmd/reel/internal/tape"
 	"getsteep.dev/steep/reel"
 	"getsteep.dev/steep/reel/vt"
@@ -102,7 +104,7 @@ func (c *compiler) button(buttons map[string]vt.MouseButton, def vt.MouseButton,
 	if b, ok := buttons[mod.Text]; ok && mod.Kind == syntax.Word {
 		return b, nil
 	}
-	return 0, c.errorf(mod.Pos, "%s+ expects %s, not %q", name, names, mod.Text)
+	return 0, c.errorf(mod.Pos, "%s+ expects %s, not %q%s", name, names, mod.Text, suggest.DidYouMean(mod.Text, maps.Keys(buttons)))
 }
 
 // target reads a TARGET: a cell as X Y, from 0, or a string or /regexp/ to

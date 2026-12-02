@@ -7,7 +7,7 @@ description: Check tapes for errors without running them.
 reel check [flags] <paths> ...
 ```
 
-Parses and compiles tapes, and directories of `*.tape` files, without starting a shell or writing anything. It prints every error and warning of every tape, each starting with `file:line:col:`, and fails with exit code [1](/cli/configuration#exit-codes) if any tape has errors.
+Parses and compiles tapes, and directories of `*.tape` files, without starting a shell or writing anything. It prints every error and warning of every tape, each starting with `file:line:col:` and followed by the line with a caret under the column, and fails with exit code [1](/cli/configuration#exit-codes) if any tape has errors. A misspelled command, setting, key, or theme gets a suggestion.
 
 | Flag | Is |
 | --- | --- |
@@ -19,8 +19,12 @@ It reads `Source` tapes and checks `Require` programs, but writes no `Output` or
 
 ```console
 $ reel check demos/
-demos/install.tape:4:1: error: unexpected "Typ" after Set
+demos/install.tape:4:1: error: unexpected "Typ" after Set, did you mean "Type"?
+  4 | Typ "make install" Enter
+    | ^
 demos/install.tape:9:5: warning: Set Width after the first command is ignored, as in VHS; move it to the top
+  9 | Set Width 1400
+    |     ^
 error: 1 of 3 tapes failed the check
 ```
 

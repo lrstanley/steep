@@ -41,8 +41,9 @@ func (c *CheckCmd) Run() error {
 		return err
 	}
 	failed := 0
+	src := sources{}
 	for _, path := range paths {
-		if !c.check(os.Stdout, path, lim) {
+		if !c.check(os.Stdout, src, path, lim) {
 			failed++
 		}
 	}
@@ -54,18 +55,19 @@ func (c *CheckCmd) Run() error {
 
 // check parses and compiles the tape at path, with the test commands, and
 // checks it as a run would before it starts, writing its errors and
-// warnings to w. It reports whether the tape passes.
-func (c *CheckCmd) check(w io.Writer, path string, lim reel.Limits) bool {
+// warnings to w, quoting the lines of src. It reports whether the tape
+// passes.
+func (c *CheckCmd) check(w io.Writer, src sources, path string, lim reel.Limits) bool {
 	tp, err := c.compile(path, testCommands(path, false)...)
 	var warnings []*tape.Error
 	if err == nil {
 		warnings, err = tp.Check(play.WithProfile(reel.Profile{Limits: lim}))
 	}
 	for _, warning := range warnings {
-		writeDiagnostic(w, path, "warning", warning)
+		writeDiagnostic(w, src, path, "warning", warning)
 	}
 	for _, e := range leafErrors(err) {
-		writeDiagnostic(w, path, "error", e)
+		writeDiagnostic(w, src, path, "error", e)
 	}
 	return err == nil && (!c.Strict || len(warnings) == 0)
 }
