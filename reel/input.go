@@ -6,6 +6,7 @@ package reel
 
 import (
 	"cmp"
+	"context"
 	"fmt"
 	"image"
 	"strings"
@@ -77,42 +78,44 @@ func newInputConfig(d time.Duration, opts []InputOption) InputConfig {
 	return cfg
 }
 
-// maxInputLag is how far behind its pauses a call's input may fall before
-// its [pacer] starts over from where it is.
+// maxInputLag is how far behind its pauses a [Pacer] may fall before it
+// starts over from where it is.
 const maxInputLag = 250 * time.Millisecond
 
-// pacer times the pauses of one call's input (see [Delay]) by deadline:
-// each step is due delay after the one before was due, so the time sending
-// takes, and the host's lag waking from a sleep, do not add up over the
-// call. A step more than maxInputLag late is due delay after now instead,
-// rather than sent at once with the others it is behind on.
-type pacer struct {
+// Pacer times the pauses of a run of input steps by deadline, as [Delay]
+// does for one call's: each step is due delay after the one before was due,
+// so the time sending takes, and the host's lag waking from a sleep, do not
+// add up over a long run. A step more than 250ms late is due delay after
+// now instead, rather than sent at once with the others it is behind on.
+// Use one for input sent a step at a time, such as text typed a key at a
+// time with a way to stop between keys. A Pacer is not safe for
+// concurrent use.
+type Pacer struct {
 	delay time.Duration
 	// next is when the step after the one just sent is due.
 	next time.Time
-	// now and sleep are time.Now and time.Sleep, but in tests.
+	// now and sleep are time.Now and sleepCtx, but in tests.
 	now   func() time.Time
-	sleep func(time.Duration)
+	sleep func(context.Context, time.Duration) error
 }
 
-// pacer returns the pacer of a call with cfg, its first step due now.
-func (cfg InputConfig) pacer() *pacer {
-	return newPacer(cfg.Delay, time.Now, time.Sleep)
-}
+// NewPacer returns a [Pacer] of a step every delay, the first due now.
+func NewPacer(delay time.Duration) *Pacer { return newPacer(delay, time.Now, sleepCtx) }
 
-func newPacer(delay time.Duration, now func() time.Time, sleep func(time.Duration)) *pacer {
-	p := &pacer{delay: delay, now: now, sleep: sleep}
+func newPacer(delay time.Duration, now func() time.Time, sleep func(context.Context, time.Duration) error) *Pacer {
+	p := &Pacer{delay: delay, now: now, sleep: sleep}
 	if delay > 0 {
 		p.next = now()
 	}
 	return p
 }
 
-// pause waits, after a step is sent, until the next one is due. It does
-// nothing without a delay.
-func (p *pacer) pause() {
+// Pause waits, after a step is sent, until the next one is due, or until
+// ctx is done, when it returns ctx's cause. It does nothing without a
+// delay.
+func (p *Pacer) Pause(ctx context.Context) error {
 	if p.delay <= 0 {
-		return
+		return nil
 	}
 	now := p.now()
 	p.next = p.next.Add(p.delay)
@@ -120,7 +123,23 @@ func (p *pacer) pause() {
 		p.next = now.Add(p.delay)
 	}
 	if d := p.next.Sub(now); d > 0 {
-		p.sleep(d)
+		return p.sleep(ctx, d)
+	}
+	return nil
+}
+
+// pause is Pause for a call that cannot be stopped.
+func (p *Pacer) pause() { _ = p.Pause(context.Background()) }
+
+// sleepCtx sleeps for d, or until ctx is done, when it returns ctx's cause.
+func sleepCtx(ctx context.Context, d time.Duration) error {
+	timer := time.NewTimer(d)
+	defer timer.Stop()
+	select {
+	case <-timer.C:
+		return nil
+	case <-ctx.Done():
+		return context.Cause(ctx)
 	}
 }
 
@@ -161,7 +180,7 @@ func (s *Session) Type(text string, opts ...InputOption) error {
 	if cfg.Delay <= 0 {
 		return s.send(func() ([]byte, error) { return s.encodeText(text) }, true)
 	}
-	pace := cfg.pacer()
+	pace := NewPacer(cfg.Delay)
 	for _, r := range text {
 		if err := s.send(func() ([]byte, error) { return s.encodeText(string(r)) }, true); err != nil {
 			return err
@@ -199,7 +218,7 @@ func (s *Session) Key(name string, opts ...InputOption) error {
 		return err
 	}
 	cfg := newInputConfig(s.typingDelay, opts)
-	pace := cfg.pacer()
+	pace := NewPacer(cfg.Delay)
 	for range cfg.Repeat {
 		err = s.send(func() ([]byte, error) {
 			data, eerr := s.term.EncodeKey(key)
@@ -237,7 +256,7 @@ func (s *Session) Mouse(action vt.MouseAction, button vt.MouseButton, x, y int) 
 // clicks that many times, such as 2 for a double click.
 func (s *Session) Click(button vt.MouseButton, x, y int, opts ...InputOption) error {
 	cfg := newInputConfig(0, opts)
-	pace := cfg.pacer()
+	pace := NewPacer(cfg.Delay)
 	for range cfg.Repeat {
 		if err := s.Mouse(vt.MousePress, button, x, y); err != nil {
 			return err
@@ -260,7 +279,7 @@ func (s *Session) Drag(button vt.MouseButton, from, to image.Point, opts ...Inpu
 	if err := s.Mouse(vt.MousePress, button, from.X, from.Y); err != nil {
 		return err
 	}
-	pace := cfg.pacer()
+	pace := NewPacer(cfg.Delay)
 	for _, p := range DragPath(from, to) {
 		if err := s.Mouse(vt.MouseMotion, button, p.X, p.Y); err != nil {
 			return err
@@ -285,7 +304,7 @@ func (s *Session) Wheel(button vt.MouseButton, x, y int, opts ...InputOption) er
 		return fmt.Errorf("reel: mouse button %d is not a wheel button", button)
 	}
 	cfg := newInputConfig(0, opts)
-	pace := cfg.pacer()
+	pace := NewPacer(cfg.Delay)
 	for range cfg.Repeat {
 		if err := s.Mouse(vt.MousePress, button, x, y); err != nil {
 			return err

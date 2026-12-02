@@ -303,7 +303,7 @@ func (c dragStep) run(ctx context.Context, r *runner) error {
 }
 
 // Drag presses button at from, moves the pointer one cell at a time to to,
-// as [reel.Session.Drag] does, a step every delay (see [pacer]), and
+// as [reel.Session.Drag] does, a step every delay (see [reel.Pacer]), and
 // releases it there. When ctx ends first, it releases the button where the
 // pointer got to, so the program does not see it held, and returns ctx's
 // cause.
@@ -315,7 +315,7 @@ func Drag(ctx context.Context, s *reel.Session, button vt.MouseButton, from, to 
 		return err
 	}
 	at := from
-	pace := newPacer(delay)
+	pace := reel.NewPacer(delay)
 	for _, p := range reel.DragPath(from, to) {
 		err := context.Cause(ctx)
 		if err == nil {
@@ -323,7 +323,7 @@ func Drag(ctx context.Context, s *reel.Session, button vt.MouseButton, from, to 
 		}
 		if err == nil {
 			at = p
-			err = pace.pause(ctx)
+			err = pace.Pause(ctx)
 		}
 		if err != nil {
 			return errors.Join(err, s.Mouse(vt.MouseRelease, button, at.X, at.Y))

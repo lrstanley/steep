@@ -5,6 +5,8 @@
 package reel
 
 import (
+	"context"
+	"errors"
 	"image"
 	"slices"
 	"strings"
@@ -336,10 +338,13 @@ func TestPacer(t *testing.T) {
 	var now time.Time
 	var slept time.Duration
 	clock := func() time.Time { return now }
-	sleep := func(d time.Duration) { now, slept = now.Add(d), slept+d }
+	sleep := func(_ context.Context, d time.Duration) error {
+		now, slept = now.Add(d), slept+d
+		return nil
+	}
 	// steps sends n steps that each take send, and returns when each was
 	// sent, from the first.
-	steps := func(p *pacer, n int, send func(i int) time.Duration) []time.Duration {
+	steps := func(p *Pacer, n int, send func(i int) time.Duration) []time.Duration {
 		start := now
 		var at []time.Duration
 		for i := range n {
@@ -370,6 +375,13 @@ func TestPacer(t *testing.T) {
 	steps(newPacer(0, clock, sleep), 3, func(int) time.Duration { return ms })
 	if slept != 0 {
 		t.Errorf("slept %v with no delay", slept)
+	}
+
+	// A pause ends with its context.
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if err := NewPacer(time.Hour).Pause(ctx); !errors.Is(err, context.Canceled) {
+		t.Errorf("Pause with a canceled context = %v, want context.Canceled", err)
 	}
 }
 

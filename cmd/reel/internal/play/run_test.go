@@ -18,7 +18,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"testing/synctest"
 	"time"
 
 	"getsteep.dev/steep/cmd/reel/internal/look"
@@ -546,36 +545,4 @@ func TestRunOverrides(t *testing.T) {
 	if len(res.Warnings) == 0 || !strings.Contains(res.Warnings[len(res.Warnings)-1], "replace the tape's 1 Output") {
 		t.Errorf("warnings = %q, want one about the replaced Output", res.Warnings)
 	}
-}
-
-// TestPacer checks that a long Type keeps to its schedule: its pauses are
-// timed from when each key was due, not from when the one before was sent.
-func TestPacer(t *testing.T) {
-	t.Parallel()
-	synctest.Test(t, func(t *testing.T) {
-		start := time.Now()
-		p := newPacer(50 * time.Millisecond)
-		var at []time.Duration
-		for range 4 {
-			at = append(at, time.Since(start))
-			time.Sleep(20 * time.Millisecond) // Sending takes a while.
-			if err := p.pause(t.Context()); err != nil {
-				t.Fatal(err)
-			}
-		}
-		want := []time.Duration{0, 50 * time.Millisecond, 100 * time.Millisecond, 150 * time.Millisecond}
-		if !slices.Equal(at, want) {
-			t.Errorf("steps at %v, want %v", at, want)
-		}
-
-		// A step more than maxLag late starts the schedule over.
-		time.Sleep(time.Second)
-		before := time.Now()
-		if err := p.pause(t.Context()); err != nil {
-			t.Fatal(err)
-		}
-		if got := time.Since(before); got != 50*time.Millisecond {
-			t.Errorf("pause after a stall = %v, want 50ms", got)
-		}
-	})
 }
