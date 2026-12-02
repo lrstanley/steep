@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -248,5 +249,33 @@ func TestHarnessWaitAfterQuit(t *testing.T) {
 	}
 	if errs := strings.Join(tb.errors(), "\n"); !strings.Contains(errs, "program exited with status 0") {
 		t.Fatalf("errors = %q, want the exit", errs)
+	}
+}
+
+// quitAtInitModel is a program that quits before it paints anything.
+type quitAtInitModel struct{}
+
+func (quitAtInitModel) Init() tea.Cmd { return tea.Quit }
+
+func (m quitAtInitModel) Update(uv.Event) (tea.Model, tea.Cmd) { return m, nil }
+
+func (quitAtInitModel) View() tea.View { return tea.NewView("") }
+
+// TestHarnessReadyAfterQuit checks that a program that ends before it
+// paints has still started, so its HookReady hooks run.
+func TestHarnessReadyAfterQuit(t *testing.T) {
+	t.Parallel()
+	var ready atomic.Bool
+	h := NewHarness(t, quitAtInitModel{}, WithIgnoreEnv(true),
+		WithProgramOptions(tea.WithoutRenderer()),
+		WithHooks(func(event HookEvent, stage HookStage, _ any) error {
+			if event == HookReady && stage == HookStageAfter {
+				ready.Store(true)
+			}
+			return nil
+		}))
+	h.Close()
+	if !ready.Load() {
+		t.Fatal("HookReady did not run")
 	}
 }

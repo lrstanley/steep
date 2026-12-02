@@ -293,7 +293,7 @@ func (h *Harness) waitStarted(cfg options) {
 	}()
 
 	err := h.session.WaitPainted(wait)
-	if err == nil || ctx.Err() == nil && errors.Is(err, errProgramEnded) {
+	if err == nil || ctx.Err() == nil && (errors.Is(err, errProgramEnded) || errors.As(err, new(*reel.ExitError))) {
 		h.ready()
 		return
 	}
