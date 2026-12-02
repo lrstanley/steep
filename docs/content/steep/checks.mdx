@@ -224,6 +224,7 @@ h.Locate(reel.Contains("[ Save ]")).LeftClick()
 | `reel.Nth(n, c)` | `c` locates at least `n` things | The `n`th of them |
 | `reel.After(anchor, c)` | `c` holds for the screen after `anchor`'s first match | What `c` locates there |
 | `reel.Below(anchor, c)` | `c` holds for the rows below `anchor`'s first match | What `c` locates there |
+| `reel.Styled(c, style)` | Every cell of one of `c`'s matches has `style` | Those of `c`'s matches |
 
 Matches are in reading order: top to bottom, then left to right.
 
@@ -262,6 +263,30 @@ h.WaitFor(reel.OnCursorLine(reel.Matches(regexp.MustCompile(`\$ $`))))
 ```
 
 It doesn't hold while the viewport is scrolled away from the cursor.
+
+### Colors and attributes
+
+Text conditions see only text, so red error text that turns grey still passes them. `Styled` checks the style of what another condition finds:
+
+```go
+red := reel.TextStyle{Fg: ansi.Red, Attrs: vt.AttrBold}
+h.AssertFor(reel.Styled(reel.Contains("connection refused"), red))
+
+// The selected row is in reverse video, and the one below it isn't.
+h.AssertFor(reel.Styled(reel.Contains("> Sencha"), reel.TextStyle{Attrs: vt.AttrReverse}))
+h.AssertFor(reel.Styled(reel.Contains("Matcha"), reel.TextStyle{NotAttrs: vt.AttrReverse}))
+```
+
+`reel.TextStyle` (with `vt` from `getsteep.dev/steep/reel/vt`, and `ansi` from `github.com/charmbracelet/x/ansi`) has `Fg` and `Bg` colors, `Attrs` the text must have (`vt.AttrBold`, `vt.AttrFaint`, `vt.AttrItalic`, `vt.AttrReverse`, `vt.AttrStrikethrough`, ...), `NotAttrs` it must not, and an `Underline`. Unset parts match anything. A palette color, such as `ansi.Red` or `lipgloss.Color("9")`, matches only that palette color, and an RGB one, such as `lipgloss.Color("#ff0000")`, only that RGB color, since the palette's colors depend on the theme.
+
+Every cell of a match has to have the style, spaces included, so match the text itself rather than the spaces around it. When the text is there more than once, `Styled` keeps the matches that have the style, so it nests with `Nth`, `After`, and `Below` like any other condition. A failure says what style the text had instead:
+
+```text
+expected output to satisfy contains ["connection refused"] styled fg 1, bold
+found "connection refused" at row 4, col 2 with fg 8; want fg 1, bold
+```
+
+`Styled` needs the terminal's cells, so it works in the harness methods, but never holds for the package-level `steep.AssertFor`, which sees a view's text alone.
 
 ### Your own conditions
 

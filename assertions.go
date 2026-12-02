@@ -38,8 +38,8 @@ func renderedView(view Viewable, stripANSI bool) string {
 
 // AssertFor reports an error unless cond holds for the output, such as
 // [reel.Matches] for a regular expression. It returns whether it held. The
-// output has no cursor, so [reel.OnCursorLine] never holds; use
-// [Harness.AssertFor] for that.
+// output has no cursor, so [reel.OnCursorLine] never holds, and is text
+// alone, so neither does [reel.Styled]; use [Harness.AssertFor] for those.
 func AssertFor(tb testing.TB, view Viewable, cond reel.Condition, opts ...Option) bool {
 	tb.Helper()
 	return assertView(tb, view, cond, conditionNote(cond, false), opts)
@@ -105,7 +105,20 @@ func assertView(tb testing.TB, view Viewable, cond reel.Condition, n assertNote,
 func checkAssert(tb testing.TB, cfg options, screen reel.ScreenText, cond reel.Condition, n assertNote) bool {
 	tb.Helper()
 	n.Matches, n.Pass = cond.Check(screen)
-	return finishAssert(tb, cfg, n, "expected output to satisfy %s\noutput:\n%s", cond, screen.Text)
+	var why string
+	if !n.Pass {
+		why = explained(reel.Explain(cond, screen))
+	}
+	return finishAssert(tb, cfg, n, "expected output to satisfy %s\n%soutput:\n%s", cond, why, screen.Text)
+}
+
+// explained returns why, as [reel.Explain] says it, as a line of a failure
+// message, or "" when it says nothing.
+func explained(why string) string {
+	if why == "" {
+		return ""
+	}
+	return why + "\n"
 }
 
 // finishAssert reports n, an assertion with its outcome set, as a failure

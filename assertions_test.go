@@ -15,6 +15,7 @@ import (
 	"getsteep.dev/steep/reel"
 	"getsteep.dev/steep/reel/region"
 	uv "github.com/charmbracelet/ultraviolet"
+	"github.com/charmbracelet/x/ansi"
 )
 
 func TestAssertStringWithStripANSI(t *testing.T) {
@@ -241,6 +242,37 @@ func TestAssertFor_fail(t *testing.T) {
 		if len(st.errors()) != 1 {
 			t.Fatalf("%s: error calls = %d, want 1", cond, len(st.errors()))
 		}
+	}
+}
+
+// styledViewModel shows a red "error", and a grey "note".
+type styledViewModel struct{}
+
+func (styledViewModel) View() string            { return "\x1b[31merror\x1b[m \x1b[90mnote\x1b[m" }
+func (styledViewModel) Update(uv.Event) tea.Cmd { return nil }
+
+func TestStyled(t *testing.T) {
+	t.Parallel()
+	tb := &fakeTB{TB: t}
+	h := NewComponentHarness(tb, styledViewModel{}, WithWindowSize(20, 1), WithIgnoreEnv(true))
+	red := reel.TextStyle{Fg: ansi.Red}
+	h.WaitFor(reel.Styled(reel.Contains("error"), red), WithTimeout(2*time.Second)).
+		AssertFor(reel.Styled(reel.Contains("note"), reel.TextStyle{Fg: ansi.BrightBlack})).
+		AssertFor(reel.Styled(reel.Contains("note"), red))
+	runFailing(func() { h.WaitFor(reel.Styled(reel.Contains("note"), red), WithTimeout(20*time.Millisecond)) })
+	errs := tb.errors()
+	want := `found "note" at row 0, col 6 with fg 8; want fg 1`
+	if len(errs) != 2 || !strings.Contains(errs[0], want) || !strings.Contains(errs[1], want) {
+		t.Fatalf("errors = %q, want each to say the style found", errs)
+	}
+
+	// The output alone has no style.
+	st := &fakeTB{TB: t}
+	if AssertFor(st, h.View, reel.Styled(reel.Contains("error"), red)) {
+		t.Fatal("Styled held for the output")
+	}
+	if errs = st.errors(); len(errs) != 1 || !strings.Contains(errs[0], "the text has no style to check") {
+		t.Fatalf("errors = %q", errs)
 	}
 }
 

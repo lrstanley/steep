@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"getsteep.dev/steep/reel/region"
@@ -28,6 +29,46 @@ type ScreenText struct {
 	// as when the viewport is scrolled off it or the text is not a
 	// terminal's.
 	CursorRow int
+
+	// cells are the viewport's cells, which Text is the text of, or nil
+	// when the text is not a terminal's. Text may be part of them, as a
+	// condition that narrows another passes it on, starting at row and col.
+	cells    *screenCells
+	row, col int
+}
+
+// CellAt returns the cell at row and col of Text, as a [Match] counts
+// them, such as to check its style, or nil when there is none. Text that
+// is not a terminal's, such as one's own, has no cells. A session's are
+// read when first asked for, and only while its screen is still the one
+// Text was read from, so a condition sees them, but one kept for later
+// may not.
+func (s ScreenText) CellAt(row, col int) *vt.Cell {
+	buf := s.cells.get()
+	row, col = s.onCells(row, col)
+	b := buf.Bounds()
+	return buf.CellAt(b.Min.X+col, b.Min.Y+row)
+}
+
+// hasCells reports whether s has cells to check the style of.
+func (s ScreenText) hasCells() bool { return s.cells.get() != nil }
+
+// onCells returns where row and col of Text are on its cells.
+func (s ScreenText) onCells(row, col int) (cellRow, cellCol int) {
+	if row == 0 {
+		col += s.col
+	}
+	return s.row + row, col
+}
+
+// part returns the part of s whose text, text, starts at row and col of
+// s's, with the cursor at cursor of it.
+func (s ScreenText) part(text string, row, col, cursor int) ScreenText {
+	p := ScreenText{Text: text, CursorRow: cursor, cells: s.cells, row: s.row + row, col: col}
+	if row == 0 {
+		p.col += s.col
+	}
+	return p
 }
 
 // Match is where a [Condition] found what it looked for on the screen.
@@ -41,8 +82,8 @@ type Match struct {
 
 // Condition is what [Session.Wait] waits for on the screen. The conditions
 // reel provides are [Contains], [NotContains], [Matches], [NotMatches], and
-// [ScreenFunc]. [OnCursorLine], [Nth], [After], and [Below] narrow another
-// condition.
+// [ScreenFunc]. [OnCursorLine], [Nth], [After], [Below], and [Styled]
+// narrow another condition.
 type Condition interface {
 	// Check reports whether screen satisfies the condition, and where on
 	// it the condition found what it looked for, if it locates anything,
@@ -165,8 +206,17 @@ func (l cursorLine) Check(screen ScreenText) ([]Match, bool) {
 		return nil, false
 	}
 	line, _, _ = strings.Cut(line, "\n")
-	matches, ok := l.c.Check(ScreenText{Text: line})
+	matches, ok := l.c.Check(screen.part(line, screen.CursorRow, 0, 0))
 	return shift(matches, screen.CursorRow, 0), ok
+}
+
+func (l cursorLine) Explain(screen ScreenText) string {
+	line, ok := rowsFrom(screen.Text, max(screen.CursorRow, 0))
+	if screen.CursorRow < 0 || !ok {
+		return ""
+	}
+	line, _, _ = strings.Cut(line, "\n")
+	return Explain(l.c, screen.part(line, screen.CursorRow, 0, 0))
 }
 
 func (l cursorLine) String() string { return l.c.String() + " on the cursor line" }
@@ -204,6 +254,8 @@ func (m nth) Check(screen ScreenText) ([]Match, bool) {
 	}
 	return []Match{matches[i]}, true
 }
+
+func (m nth) Explain(screen ScreenText) string { return Explain(m.c, screen) }
 
 func (m nth) String() string { return fmt.Sprintf("%s match of %s", ordinal(m.n), m.c) }
 
@@ -252,15 +304,39 @@ type past struct {
 }
 
 func (r past) Check(screen ScreenText) ([]Match, bool) {
-	anchors, ok := r.anchor.Check(screen)
-	if !ok || len(anchors) == 0 {
+	part, row, col, ok := r.part(screen)
+	if !ok {
 		return nil, false
 	}
-	row, col := matchEnd(anchors[0])
+	_, onScreen := rowsFrom(screen.Text, row)
+	matches, ok := r.c.Check(part)
+	if !onScreen {
+		// Below the last row, c sees no text, and finds nothing on the screen.
+		return nil, ok
+	}
+	return shift(matches, row, col), ok
+}
+
+func (r past) Explain(screen ScreenText) string {
+	part, _, _, ok := r.part(screen)
+	if !ok {
+		return Explain(r.anchor, screen)
+	}
+	return Explain(r.c, part)
+}
+
+// part returns the part of screen r checks c for, and the row and column
+// it starts at, or false when anchor does not locate anything.
+func (r past) part(screen ScreenText) (part ScreenText, row, col int, ok bool) {
+	anchors, ok := r.anchor.Check(screen)
+	if !ok || len(anchors) == 0 {
+		return ScreenText{}, 0, 0, false
+	}
+	row, col = matchEnd(anchors[0])
 	if r.below {
 		row, col = row+1, 0
 	}
-	text, onScreen := rowsFrom(screen.Text, row)
+	text, _ := rowsFrom(screen.Text, row)
 	line, _, _ := strings.Cut(text, "\n")
 	// Where col is inside a wide character, the part starts at it.
 	prefix := ansi.Truncate(line, col, "")
@@ -268,12 +344,8 @@ func (r past) Check(screen ScreenText) ([]Match, bool) {
 	if screen.CursorRow < 0 || cursor < 0 {
 		cursor = -1
 	}
-	matches, ok := r.c.Check(ScreenText{Text: text[len(prefix):], CursorRow: cursor})
-	if !onScreen {
-		// Below the last row, c sees no text, and finds nothing on the screen.
-		return nil, ok
-	}
-	return shift(matches, row, ansi.StringWidth(prefix)), ok
+	col = ansi.StringWidth(prefix)
+	return screen.part(text[len(prefix):], row, col, cursor), row, col, true
 }
 
 func (r past) String() string {
@@ -360,6 +432,9 @@ type WaitError struct {
 	Wait string
 	// Last is the screen text the wait saw last, empty for "idle".
 	Last string
+	// Why is why the condition did not hold for Last, as [Explain] says,
+	// if it says.
+	Why string
 	// Err is why the wait ended: the cause of its context, [ErrClosed], or
 	// an [*ExitError].
 	Err error
@@ -395,6 +470,22 @@ type screenRead struct {
 	exit error
 }
 
+// screenCells are the cells of a screen, read once, when first asked for.
+type screenCells struct {
+	once sync.Once
+	read func() *vt.Buffer
+	buf  *vt.Buffer
+}
+
+// get returns the cells, or nil when there are none.
+func (c *screenCells) get() *vt.Buffer {
+	if c == nil {
+		return nil
+	}
+	c.once.Do(func() { c.buf, c.read = c.read(), nil })
+	return c.buf
+}
+
 // readScreen updates r from the terminal, reading the text, or with
 // withScreen a copy of the screen in place of it, only when the grid or
 // cursor row changed since r was read, and reports whether it did. It holds
@@ -421,8 +512,20 @@ func (s *Session) readScreen(r *screenRead, withScreen bool, out *outputMark) (b
 		r.screen = s.term.Screen()
 	} else {
 		r.Text = s.term.Text()
+		r.cells = &screenCells{read: func() *vt.Buffer { return s.cellsAt(gen, row) }}
 	}
 	return true, nil
+}
+
+// cellsAt returns a copy of the screen, or nil once the grid or cursor row
+// is no longer at gen and row, or the session is closed.
+func (s *Session) cellsAt(gen uint64, row int) *vt.Buffer {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed.Load() || s.term.GridGeneration() != gen || s.term.Cursor().Y != row {
+		return nil
+	}
+	return s.term.Screen()
 }
 
 // outputMark is the output count a read last saw, and whether the output
@@ -524,7 +627,7 @@ func (s *Session) Wait(ctx context.Context, cond Condition) (WaitResult, error) 
 		return false, r.exit
 	})
 	if err != nil {
-		return WaitResult{}, &WaitError{Wait: cond.String(), Last: r.Text, Err: err}
+		return WaitResult{}, &WaitError{Wait: cond.String(), Last: r.Text, Why: Explain(cond, r.ScreenText), Err: err}
 	}
 	return res, nil
 }

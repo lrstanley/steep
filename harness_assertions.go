@@ -102,9 +102,9 @@ func (h *Harness) WaitSettle(opts ...Option) *Harness {
 
 // WaitFor waits until cond holds for the screen (see [reel.Session.Wait]),
 // such as [reel.Matches] for a regular expression, [reel.ScreenFunc] for a
-// condition of the test's own on the screen's text, or [reel.OnCursorLine]
-// for one on the cursor's line. cond is checked whenever the screen
-// changes.
+// condition of the test's own on the screen's text, [reel.OnCursorLine]
+// for one on the cursor's line, or [reel.Styled] for text in a color or
+// attribute. cond is checked whenever the screen changes.
 func (h *Harness) WaitFor(cond reel.Condition, opts ...Option) *Harness {
 	h.tb.Helper()
 	note := waitNote{Kind: WaitKindCondition, Condition: cond.String()}
@@ -146,7 +146,7 @@ func (h *Harness) waitScreen(cond reel.Condition, note waitNote, opts []Option) 
 	res, err := h.session.Wait(ctx, cond)
 	if err != nil {
 		w.ended(doneOutcome(ctx))
-		cfg.Fatalf(h.tb, "%v\nlast output:\n%s", err, waitLast(err))
+		cfg.Fatalf(h.tb, "%v\n%slast output:\n%s", err, waitWhy(err), waitLast(err))
 	}
 	w.satisfied(res.Matches)
 	return res.Matches
@@ -160,9 +160,19 @@ func waitLast(err error) string {
 	return ""
 }
 
+// waitWhy returns why the condition of a failed [reel.Session] wait did not
+// hold, as a line of a failure message, or "" (see [reel.Explain]).
+func waitWhy(err error) string {
+	if werr, ok := errors.AsType[*reel.WaitError](err); ok {
+		return explained(werr.Why)
+	}
+	return ""
+}
+
 // AssertFor reports an error unless cond holds for the screen, such as
-// [reel.Matches] for a regular expression or [reel.OnCursorLine] for a
-// condition on the cursor's line.
+// [reel.Matches] for a regular expression, [reel.OnCursorLine] for a
+// condition on the cursor's line, or [reel.Styled] for text in a color or
+// attribute.
 func (h *Harness) AssertFor(cond reel.Condition, opts ...Option) *Harness {
 	h.tb.Helper()
 	n := conditionNote(cond, false)
