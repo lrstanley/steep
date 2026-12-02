@@ -6,7 +6,6 @@ package main
 
 import (
 	"bufio"
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -15,9 +14,9 @@ import (
 	"strings"
 	"time"
 
+	"getsteep.dev/steep/cmd/reel/internal/paint"
 	"getsteep.dev/steep/reel"
 	"getsteep.dev/steep/reel/vt"
-	"github.com/charmbracelet/x/ansi"
 	"github.com/charmbracelet/x/term"
 )
 
@@ -146,19 +145,9 @@ type view struct {
 		generation  uint64
 		rows        []string
 		cols, lines int
-		colors      colors
+		colors      paint.Colors
 	}
 	sgrs map[vt.Style]string
-}
-
-// colors are the recording's colors that a cell's style leaves to the
-// terminal: its default foreground and background, nil when it leaves them
-// to this terminal too, the 16 ANSI colors of its header, and the indexed
-// colors its program set.
-type colors struct {
-	fg, bg  color.Color
-	palette *[16]color.Color
-	program *vt.Palette
 }
 
 // newView returns a view of p, which plays a recording of header h.
@@ -176,13 +165,13 @@ func (v *view) seek(i int, _ reel.Event) error { return v.p.Seek(i + 1) }
 // colors returns the colors to draw st with: its default colors where the
 // recording changed them, by its theme events or its program's OSC 10 and
 // 11, or its header set them, and the palettes.
-func (v *view) colors(st vt.State) colors {
-	c := colors{palette: &v.palette, program: st.Palette}
+func (v *view) colors(st vt.State) paint.Colors {
+	c := paint.Colors{Palette: &v.palette, Program: st.Palette}
 	if st.Foreground != v.fg || v.themed.fg {
-		c.fg = st.Foreground
+		c.Fg = st.Foreground
 	}
 	if st.Background != v.bg || v.themed.bg {
-		c.bg = st.Background
+		c.Bg = st.Background
 	}
 	return c
 }
@@ -191,7 +180,7 @@ func (v *view) colors(st vt.State) colors {
 func (v *view) sgr(s vt.Style) string {
 	seq, ok := v.sgrs[s]
 	if !ok {
-		seq = sgr(s, v.drawn.colors)
+		seq = paint.SGR(s, v.drawn.colors)
 		v.sgrs[s] = seq
 	}
 	return seq
@@ -220,7 +209,7 @@ func (v *view) draw() error {
 		for y := range lines {
 			row := ""
 			if y < f.Screen.Height() {
-				row = renderRow(f.Screen, y, cols, v.sgr)
+				row = paint.Row(f.Screen, y, cols, v.sgr)
 			}
 			if row == d.rows[y] {
 				continue
@@ -228,7 +217,7 @@ func (v *view) draw() error {
 			d.rows[y] = row
 			// The row is cleared first: after a row as wide as this terminal,
 			// the cursor is on its last cell, which clearing after would erase.
-			fmt.Fprintf(v.w, "\x1b[%d;1H%s\x1b[2K%s\x1b]8;;\x1b\\", y+1, blank, row)
+			fmt.Fprintf(v.w, "\x1b[%d;1H%s\x1b[2K%s", y+1, blank, row)
 		}
 	}
 	if cur := f.State.Cursor; cur.Visible && cur.X >= 0 && cur.X < cols && cur.Y >= 0 && cur.Y < lines {
@@ -236,96 +225,6 @@ func (v *view) draw() error {
 	}
 	_, _ = v.w.WriteString("\x1b[?2026l")
 	return v.w.Flush()
-}
-
-// renderRow returns row y of buf as text with the SGR sequences sgr gives
-// for its styles, and OSC 8 links, up to cols columns, without a wide
-// character cut in two.
-func renderRow(buf *vt.Buffer, y, cols int, sgr func(vt.Style) string) string {
-	var b strings.Builder
-	style := vt.Style{Attrs: ^vt.Attr(0)} // No cell's, so the first sets its own.
-	var link vt.Link
-	for x := range min(buf.Width(), cols) {
-		c := buf.CellAt(x, y)
-		if c == nil {
-			c = &vt.EmptyCell
-		}
-		if c.Width == 0 {
-			continue // The tail of a wide character.
-		}
-		if c.Style != style {
-			style = c.Style
-			b.WriteString(sgr(style))
-		}
-		if c.Link != link {
-			link = c.Link
-			b.WriteString(ansi.SetHyperlink(link.URL, link.Params))
-		}
-		switch {
-		case x+c.Width > cols, c.Content == "":
-			b.WriteByte(' ')
-		default:
-			b.WriteString(c.Content)
-		}
-	}
-	return b.String()
-}
-
-// sgr returns the SGR sequence that sets s, from the default style, with
-// the colors s leaves to the terminal from pal.
-func sgr(s vt.Style, pal colors) string {
-	st := ansi.NewStyle().Reset()
-	attrs := []struct {
-		attr vt.Attr
-		set  func(ansi.Style) ansi.Style
-	}{
-		{vt.AttrBold, ansi.Style.Bold},
-		{vt.AttrFaint, ansi.Style.Faint},
-		{vt.AttrItalic, func(s ansi.Style) ansi.Style { return s.Italic(true) }},
-		{vt.AttrBlink, func(s ansi.Style) ansi.Style { return s.Blink(true) }},
-		{vt.AttrRapidBlink, func(s ansi.Style) ansi.Style { return s.RapidBlink(true) }},
-		{vt.AttrReverse, func(s ansi.Style) ansi.Style { return s.Reverse(true) }},
-		{vt.AttrConceal, func(s ansi.Style) ansi.Style { return s.Conceal(true) }},
-		{vt.AttrStrikethrough, func(s ansi.Style) ansi.Style { return s.Strikethrough(true) }},
-	}
-	for _, a := range attrs {
-		if s.Attrs&a.attr != 0 {
-			st = a.set(st)
-		}
-	}
-	if s.Underline != vt.UnderlineNone {
-		st = st.UnderlineStyle(ansi.Underline(s.Underline))
-	}
-	if fg := cmp.Or(s.Fg, pal.fg); fg != nil {
-		st = st.ForegroundColor(pal.ansi(fg))
-	}
-	if bg := cmp.Or(s.Bg, pal.bg); bg != nil {
-		st = st.BackgroundColor(pal.ansi(bg))
-	}
-	if s.UnderlineColor != nil {
-		st = st.UnderlineColor(pal.ansi(s.UnderlineColor))
-	}
-	return st.String()
-}
-
-// ansi returns c as SGR encodes it. An indexed color is the color the
-// recording's program set for it, or else one of the 16 ANSI colors as the
-// recording's header has it, or else its index, so this terminal draws it
-// from its own palette, as the recording's terminal did.
-func (pal colors) ansi(c color.Color) ansi.Color {
-	i, ok := c.(vt.Indexed)
-	if !ok {
-		return c
-	}
-	if pal.program != nil {
-		if set, isSet := pal.program.Color(uint8(i)); isSet {
-			return set
-		}
-	}
-	if i < 16 && pal.palette != nil && pal.palette[i] != nil {
-		return pal.palette[i]
-	}
-	return ansi.IndexedColor(i)
 }
 
 // swallowInput puts standard input, when it is a terminal whose reads can

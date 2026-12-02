@@ -51,7 +51,17 @@ reel s start --name shop -- teashop
 reel s -s shop key down
 ```
 
-A session stays up for `--linger` after its program exits, 10 minutes by default, so its last screen and recording can still be read.
+A session stays up for `--linger` after its program exits, 10 minutes by default, so its last screen and recording can still be read. It also stops after `--timeout` with no command driving it, 30 minutes by default, so a session that's forgotten, such as by an agent that stopped part way, doesn't run for good. Listing sessions doesn't count as driving one. `--timeout 0` keeps it up until `reel s stop`.
+
+## Seeing the screen in color
+
+`reel s screen -f ansi` prints the screen in its colors and styles, for a person to read in their own terminal, or `less -R`. It writes only colors, styles, and links, each line ending with them reset, so your terminal's colors, cursor, and modes stay as they were. What a program sets for the whole terminal is carried into the cells instead:
+
+- A default foreground or background the program set, with OSC 10 or 11, is written into each cell without its own, and every row is printed in full, so the background covers the whole screen, not only the cells with text.
+- Reverse video (DECSCNM) swaps each cell's colors, so the screen shows inverted against your terminal's colors too.
+- Palette colors the program redefined, with OSC 4, are written as RGB. The rest stay palette colors, so they follow your terminal's theme, as does a screen whose program left the default colors alone.
+
+The cursor isn't drawn. `-f json` has where it is.
 
 ## For agents
 
@@ -67,6 +77,7 @@ EOF
 And `--json` prints each response, and each error, as JSON. Exit codes are [stable](/cli/configuration#exit-codes): 3 for a timed-out wait, and 4 for no such session. An agent can see what it's doing with:
 
 - `reel s screen`, for the text, which is cheap
+- `reel s screen -f ansi`, to show a person the screen as it looks
 - `reel s screen -f json`, to check colors or the cursor
 - `reel s still -o shot.png`, to look at it as an image
 

@@ -49,7 +49,7 @@ const (
 	// OpEndCaption ends the caption that shows, or with Callout the callout.
 	OpEndCaption = "end-caption"
 	OpWait       = "wait"   // Wait for Wait; the Response has the screen's text.
-	OpScreen     = "screen" // The screen's text, and with JSON its [reel.Screen].
+	OpScreen     = "screen" // The screen's text, with JSON its [reel.Screen], with ANSI in color.
 	OpCast       = "cast"   // The timeline so far, as an asciicast file.
 	OpDo         = "do"     // Run the commands of the tape Text.
 	OpStop       = "stop"   // End the program and the server.
@@ -74,6 +74,7 @@ type Request struct {
 	Callout bool          `json:"callout,omitempty"`
 	Wait    *Wait         `json:"wait,omitempty"`
 	JSON    bool          `json:"json,omitempty"`
+	ANSI    bool          `json:"ansi,omitempty"`
 }
 
 // Wait is what an [OpWait] waits for: one of Text, Regexp, Gone, or Idle.
@@ -115,8 +116,11 @@ type Response struct {
 	// in the JSON, empty when the screen is blank.
 	Text   string       `json:"text"`
 	Screen *reel.Screen `json:"screen,omitempty"`
-	Cast   []byte       `json:"cast,omitempty"`
-	Info   *Info        `json:"info,omitempty"`
+	// ANSI is the screen's text in its colors and styles, for [OpScreen]
+	// with ANSI (see package paint).
+	ANSI string `json:"ansi,omitempty"`
+	Cast []byte `json:"cast,omitempty"`
+	Info *Info  `json:"info,omitempty"`
 }
 
 // Info describes a session.

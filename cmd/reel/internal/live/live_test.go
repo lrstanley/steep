@@ -22,8 +22,9 @@ import (
 )
 
 // serve starts a session of sh in a new directory, and returns the
-// directory and the session's result once it stops.
-func serve(t *testing.T, linger time.Duration) (dir string, done <-chan error) {
+// directory and the session's result once it stops. opts change its
+// config.
+func serve(t *testing.T, linger time.Duration, opts ...func(*Config)) (dir string, done <-chan error) {
 	t.Helper()
 	// Socket paths are limited to about 100 bytes, which t.TempDir can pass.
 	dir, err := os.MkdirTemp("", "reel") //nolint:usetesting // See above.
@@ -33,13 +34,15 @@ func serve(t *testing.T, linger time.Duration) (dir string, done <-chan error) {
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
 	ready := make(chan error, 1)
 	served := make(chan error, 1)
-	go func() {
-		served <- Serve(t.Context(), Config{
-			Dir: dir, Name: "sh", Cols: 40, Rows: 5, Linger: linger,
-			Command: []string{"sh"}, Env: []string{"PS1=$ "},
-			Ready: func(err error) { ready <- err },
-		})
-	}()
+	cfg := Config{
+		Dir: dir, Name: "sh", Cols: 40, Rows: 5, Linger: linger,
+		Command: []string{"sh"}, Env: []string{"PS1=$ "},
+		Ready: func(err error) { ready <- err },
+	}
+	for _, opt := range opts {
+		opt(&cfg)
+	}
+	go func() { served <- Serve(t.Context(), cfg) }()
 	if err = <-ready; err != nil {
 		t.Fatal(err)
 	}
@@ -310,6 +313,68 @@ func TestRequestTooLarge(t *testing.T) {
 	call(t, dir, Request{Op: OpType, Text: strings.Repeat("a", 64<<10)})
 	call(t, dir, Request{Op: OpStop})
 	if err = <-done; err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestSessionTimeout(t *testing.T) {
+	const timeout = 300 * time.Millisecond
+	dir, done := serve(t, time.Minute, func(c *Config) { c.Timeout = timeout })
+
+	// A wait that outlasts the timeout holds it off.
+	start := time.Now()
+	_, err := Call(t.Context(), dir, "sh", Request{Op: OpWait, Wait: &Wait{Text: "never", Timeout: 3 * timeout}})
+	var lerr *Error
+	if !errors.As(err, &lerr) || lerr.Code != CodeTimeout {
+		t.Fatalf("long wait = %v, want it to time out on its own", err)
+	}
+
+	// Info, which listing makes, does not hold it off.
+	deadline := time.After(10 * time.Second)
+	for {
+		select {
+		case err = <-done:
+			if err != nil {
+				t.Fatal(err)
+			}
+			if took := time.Since(start); took < 4*timeout {
+				t.Errorf("stopped after %v, want the wait's %v and then the timeout's %v", took, 3*timeout, timeout)
+			}
+			if _, err = Call(t.Context(), dir, "sh", Request{Op: OpInfo}); !errors.Is(err, ErrNoSession) {
+				t.Errorf("info after the timeout = %v, want no session", err)
+			}
+			return
+		case <-time.After(timeout / 4):
+			_, _ = Call(t.Context(), dir, "sh", Request{Op: OpInfo})
+		case <-deadline:
+			t.Fatal("the session did not time out")
+		}
+	}
+}
+
+func TestSessionScreenANSI(t *testing.T) {
+	dir, done := serve(t, time.Minute)
+	call(t, dir, Request{Op: OpWait, Wait: &Wait{Text: "$ ", Timeout: 5 * time.Second}})
+	call(t, dir, Request{Op: OpType, Text: `printf '\033[1;31mred\033[m plain\n'` + "\r"})
+	call(t, dir, Request{Op: OpWait, Wait: &Wait{Regexp: "(?m)^red plain", Timeout: 5 * time.Second}})
+	resp := call(t, dir, Request{Op: OpScreen, ANSI: true})
+	if !strings.Contains(resp.ANSI, "\x1b[0;1;38;5;1mred\x1b[0m plain") {
+		t.Errorf("ansi = %q, want the red text in its style", resp.ANSI)
+	}
+	if strings.Contains(resp.ANSI, "48;2") {
+		t.Errorf("ansi = %q, want no background with the default colors", resp.ANSI)
+	}
+
+	// A background the program sets is written into every cell.
+	call(t, dir, Request{Op: OpType, Text: `printf '\033]11;#102030\007'; clear` + "\r"})
+	call(t, dir, Request{Op: OpWait, Wait: &Wait{Gone: "red", Timeout: 5 * time.Second}})
+	resp = call(t, dir, Request{Op: OpScreen, ANSI: true})
+	lines := strings.Split(resp.ANSI, "\n")
+	if len(lines) != 5 || !strings.Contains(lines[4], "48;2;16;32;48m"+strings.Repeat(" ", 40)+"\x1b[m") {
+		t.Errorf("ansi = %q, want 5 rows filled with the background", resp.ANSI)
+	}
+	call(t, dir, Request{Op: OpStop})
+	if err := <-done; err != nil {
 		t.Fatal(err)
 	}
 }

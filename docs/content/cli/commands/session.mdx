@@ -18,10 +18,10 @@ See [Drive programs from scripts and agents](/cli/sessions) for how they fit tog
 ## start
 
 ```console
-reel s start [--name NAME] [--size COLSxROWS] [--env KEY=VALUE] [--dir DIR] [--linger DUR] -- <command> ...
+reel s start [--name NAME] [--size COLSxROWS] [--env KEY=VALUE] [--dir DIR] [--linger DUR] [--timeout DUR] -- <command> ...
 ```
 
-Starts a program in a new session, and prints its name. The name defaults to the program's, made unique. The size defaults to `80x24`, and `--linger`, how long it stays up after the program exits, to `10m`.
+Starts a program in a new session, and prints its name. The name defaults to the program's, made unique. The size defaults to `80x24`, and `--linger`, how long it stays up after the program exits, to `10m`. `--timeout` stops the session, and its program, once no command has driven it for that long, `30m` by default, so one that's left running doesn't run for good. A command in progress, such as a long `wait`, holds it off, while `list` doesn't. `--timeout 0` turns it off.
 
 ## list
 
@@ -89,7 +89,7 @@ A cell off the screen is an error for each of the mouse commands.
 
 ## screen
 
-`reel s screen [--format text|json]` prints the screen. `json` is its cells, styles, and cursor.
+`reel s screen [--format text|ansi|json]` prints the screen. `ansi` is its text in its colors and styles, and `json` is its cells, styles, and cursor. See [Seeing the screen in color](/cli/sessions#seeing-the-screen-in-color).
 
 ## still
 

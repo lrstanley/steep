@@ -145,6 +145,7 @@ type SessionStartCmd struct {
 	Env     []string      `name:"env" short:"e" placeholder:"KEY=VALUE" help:"Environment variable for the program, repeatable."`
 	Dir     string        `name:"dir" type:"existingdir" placeholder:"DIR" help:"Working directory for the program."`
 	Linger  time.Duration `name:"linger" default:"10m" help:"How long the session stays up after the program exits, to read its last screen and recording."`
+	Timeout time.Duration `name:"timeout" default:"30m" help:"Stop the session, and its program, once no command has driven it for this long; 0 never does."`
 	Command []string      `arg:"" placeholder:"COMMAND" help:"Program to run, and its arguments (after --)."`
 }
 
@@ -171,7 +172,13 @@ func (c *SessionStartCmd) Run(ctx context.Context, sc *SessionCmd) error {
 	if err != nil {
 		return err
 	}
-	args := []string{"session", "serve", "--name", name, "--size", c.Size, "--linger", c.Linger.String()}
+	if c.Timeout < 0 {
+		return errors.New("--timeout must not be negative")
+	}
+	args := []string{
+		"session", "serve", "--name", name, "--size", c.Size,
+		"--linger", c.Linger.String(), "--timeout", c.Timeout.String(),
+	}
 	for _, e := range c.Env {
 		args = append(args, "--env", e)
 	}
@@ -257,6 +264,7 @@ type SessionServeCmd struct {
 	Env     []string      `name:"env"`
 	Dir     string        `name:"dir"`
 	Linger  time.Duration `name:"linger"`
+	Timeout time.Duration `name:"timeout"`
 	Command []string      `arg:""`
 }
 
@@ -273,7 +281,7 @@ func (c *SessionServeCmd) Run(ctx context.Context) error {
 	handleCtrlC()
 	err = live.Serve(ctx, live.Config{
 		Dir: dir, Name: c.Name, Cols: cols, Rows: rows, Command: c.Command,
-		Env: c.Env, WorkDir: c.Dir, Linger: c.Linger,
+		Env: c.Env, WorkDir: c.Dir, Linger: c.Linger, Timeout: c.Timeout,
 		Ready: func(err error) {
 			msg := "ready"
 			if err != nil {
@@ -524,17 +532,22 @@ func (c *SessionWaitCmd) Run(ctx context.Context, sc *SessionCmd) error {
 
 // SessionScreenCmd prints the screen.
 type SessionScreenCmd struct {
-	Format string `name:"format" short:"f" default:"text" enum:"text,json" help:"text, or json for the cells, styles, and cursor (with --json, the screen is in the response either way)."`
+	Format string `name:"format" short:"f" default:"text" enum:"text,ansi,json" help:"text; ansi, for the text in its colors and styles; or json, for the cells, styles, and cursor (with --json, the screen is in the response either way)."`
 }
 
 // Run prints the screen.
 func (c *SessionScreenCmd) Run(ctx context.Context, sc *SessionCmd) error {
-	resp, err := sc.call(ctx, live.Request{Op: live.OpScreen, JSON: c.Format == "json" || sc.JSON})
+	resp, err := sc.call(ctx, live.Request{
+		Op: live.OpScreen, JSON: c.Format == "json" || sc.JSON, ANSI: c.Format == "ansi",
+	})
 	switch {
 	case err != nil || sc.JSON:
 		return err
 	case c.Format == "json":
 		return json.MarshalWrite(os.Stdout, resp.Screen, jsontext.Multiline(true))
+	case c.Format == "ansi":
+		_, err = fmt.Fprintln(os.Stdout, resp.ANSI)
+		return err
 	}
 	_, err = fmt.Fprintln(os.Stdout, resp.Text)
 	return err

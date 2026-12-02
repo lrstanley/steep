@@ -49,7 +49,7 @@ MP4 and WebM need ffmpeg on your `PATH`. WebP doesn't: without ffmpeg, or with a
 
 ## A session isn't found
 
-The exit code is [4](/cli/configuration#exit-codes). `reel s list` shows what's running. A session goes away `--linger` after its program exits, 10 minutes by default. If several are running, name one with `-s` or `REEL_SESSION`.
+The exit code is [4](/cli/configuration#exit-codes). `reel s list` shows what's running. A session goes away `--linger` after its program exits, 10 minutes by default, and `--timeout` after the last command that drove it, 30 minutes by default. If several are running, name one with `-s` or `REEL_SESSION`.
 
 ## Icons are boxes
 

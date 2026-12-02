@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"image/color"
 	"io"
 	"net"
 	"os"
@@ -24,6 +25,7 @@ import (
 	"getsteep.dev/steep/cmd/reel/internal/spec"
 	"getsteep.dev/steep/reel/effects"
 
+	"getsteep.dev/steep/cmd/reel/internal/paint"
 	"getsteep.dev/steep/cmd/reel/internal/play"
 	"getsteep.dev/steep/reel"
 	"getsteep.dev/steep/reel/region"
@@ -42,6 +44,12 @@ type Config struct {
 	// Linger is how long the server stays up once the program exits, so
 	// its last screen and recording can still be read.
 	Linger time.Duration
+	// Timeout stops the session, and the program, once no request has
+	// come for this long, so a session left running does not run for good.
+	// A request in progress, such as a long wait, holds it off, and info
+	// requests, which listing the sessions makes, do not count. Zero never
+	// stops it.
+	Timeout time.Duration
 	// Ready is called once the session is listening, or with the error
 	// that stopped it from starting.
 	Ready func(error)
@@ -59,6 +67,67 @@ type server struct {
 	exited   chan struct{}
 	stop     context.CancelFunc
 	stopOnce sync.Once
+	// defaultFg and defaultBg are the emulator's default colors, from
+	// before the program ran, to tell the colors it sets from them.
+	defaultFg, defaultBg color.NRGBA
+
+	// idle stops the server once no request has come for a while.
+	idle *idleTimer
+}
+
+// idleTimer calls a function once no request has been in progress for d.
+type idleTimer struct {
+	mu   sync.Mutex
+	t    *time.Timer
+	d    time.Duration
+	busy int       // Requests in progress.
+	last time.Time // When the last one ended.
+}
+
+// newIdleTimer returns an idle timer that calls stop, or nil, which never
+// does, when d is not above 0.
+func newIdleTimer(d time.Duration, stop func()) *idleTimer {
+	if d <= 0 {
+		return nil
+	}
+	it := &idleTimer{d: d}
+	it.t = time.AfterFunc(d, func() {
+		it.mu.Lock()
+		defer it.mu.Unlock()
+		// A request may have begun, or begun and ended, as it fired.
+		if it.busy == 0 && time.Since(it.last) >= it.d {
+			stop()
+		}
+	})
+	return it
+}
+
+// hold holds the timer off for a request, until the request calls release
+// at its end.
+func (it *idleTimer) hold() (release func()) {
+	if it == nil {
+		return func() {}
+	}
+	it.mu.Lock()
+	defer it.mu.Unlock()
+	it.busy++
+	it.t.Stop()
+	return func() {
+		it.mu.Lock()
+		defer it.mu.Unlock()
+		it.busy--
+		if it.busy == 0 {
+			it.last = time.Now()
+			it.t.Reset(it.d)
+		}
+	}
+}
+
+// close stops the timer.
+func (it *idleTimer) close() {
+	if it != nil {
+		it.t.Stop()
+	}
 }
 
 // caption returns the annotation of the caption or callout req asks for.
@@ -124,6 +193,7 @@ func Serve(ctx context.Context, cfg Config) (err error) {
 		return err
 	}
 	defer s.Close()
+	defaultFg, defaultBg := s.Terminal().Foreground(), s.Terminal().Background()
 	cmd := exec.CommandContext(ctx, cfg.Command[0], cfg.Command[1:]...) //nolint:gosec // Running it is the point.
 	if cfg.Env != nil {
 		cmd.Env = append(os.Environ(), cfg.Env...)
@@ -135,9 +205,10 @@ func Serve(ctx context.Context, cfg Config) (err error) {
 	}
 
 	srv := &server{
-		s:      s,
-		exited: make(chan struct{}),
-		stop:   stop,
+		s:         s,
+		exited:    make(chan struct{}),
+		stop:      stop,
+		defaultFg: defaultFg, defaultBg: defaultBg,
 		info: Info{
 			Name: cfg.Name, PID: cmd.Process.Pid, Command: cfg.Command,
 			Cols: cfg.Cols, Rows: cfg.Rows, Started: time.Now(),
@@ -155,6 +226,8 @@ func Serve(ctx context.Context, cfg Config) (err error) {
 		case <-ctx.Done():
 		}
 	}()
+	srv.idle = newIdleTimer(cfg.Timeout, func() { srv.stopOnce.Do(srv.stop) })
+	defer srv.idle.close()
 	context.AfterFunc(ctx, func() { _ = ln.Close() })
 	ready(nil)
 
@@ -192,6 +265,10 @@ func (srv *server) serve(ctx context.Context, conn net.Conn) {
 		}
 		resp = &Response{Error: fmt.Sprintf("invalid request: %v", err), Code: CodeInvalid}
 	} else {
+		// Listing sessions sends info, which should not keep them up.
+		if req.Op != OpInfo {
+			defer srv.idle.hold()()
+		}
 		resp = srv.handle(ctx, req)
 	}
 	_ = json.NewEncoder(conn).Encode(resp)
@@ -324,6 +401,9 @@ func (srv *server) handle(ctx context.Context, req Request) *Response {
 		if req.JSON {
 			resp.Screen = s.Screen()
 		}
+		if req.ANSI {
+			resp.ANSI = srv.ansi()
+		}
 	case OpCast:
 		var buf bytes.Buffer
 		_, err = s.Timeline().WriteCast(ctx, &buf, reel.CastV2)
@@ -421,4 +501,19 @@ func waited(text string, err error, timeout time.Duration) *Response {
 		return &Response{Error: fmt.Sprintf("wait for %s timed out after %v", werr.Wait, timeout), Code: CodeTimeout, Text: play.TrimScreen(werr.Last)}
 	}
 	return failed(err)
+}
+
+// ansi returns the screen's text in its colors and styles (see
+// [paint.Screen]).
+func (srv *server) ansi() string {
+	term := srv.s.Terminal()
+	st := term.State()
+	c := paint.Colors{Reverse: st.ReverseColors, Program: st.Palette}
+	// A program that sets either default color sets the look of the whole
+	// screen, so both are written out, to keep them apart in a terminal
+	// whose own defaults differ.
+	if st.Foreground != srv.defaultFg || st.Background != srv.defaultBg {
+		c.Fg, c.Bg = st.Foreground, st.Background
+	}
+	return paint.Screen(term.Screen(), c)
 }

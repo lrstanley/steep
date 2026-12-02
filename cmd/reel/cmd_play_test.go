@@ -133,23 +133,6 @@ func TestViewResize(t *testing.T) {
 	}
 }
 
-func TestRenderRowWide(t *testing.T) {
-	term, err := vt.NewRuntime(1).Open(t.Context(), 4, 1)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer term.Close()
-	_, _ = term.Write([]byte("a世b"))
-	buf := term.Screen()
-	plain := func(vt.Style) string { return "" }
-	if got := renderRow(buf, 0, 4, plain); got != "a世b" {
-		t.Errorf("row = %q", got)
-	}
-	if got := renderRow(buf, 0, 2, plain); got != "a " {
-		t.Errorf("row cut in a wide character = %q, want it blanked", got)
-	}
-}
-
 // TestViewColors checks that the recording's default colors fill what
 // cells leave to the terminal, from its header or set by its program, and
 // that its header's and program's palettes draw indexed colors.
