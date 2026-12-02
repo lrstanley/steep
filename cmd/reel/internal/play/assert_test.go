@@ -81,6 +81,32 @@ func TestAsserts(t *testing.T) {
 	}
 }
 
+// TestAssertExited checks that once the program has exited, AssertAbsent
+// holds without waiting out its time, and Assert fails saying so.
+func TestAssertExited(t *testing.T) {
+	t.Parallel()
+	quitter := func(_ context.Context, s *reel.Session) error {
+		_, err := s.Write([]byte("bye"))
+		return err
+	}
+	for _, tc := range []struct{ cmds, err string }{
+		{cmds: "Assert \"bye\"\nAssertAbsent@1m \"error\""},
+		{cmds: "Assert \"bye\"\nAssert@1m \"error\"", err: "assertion failed: \"error\" on the screen did not show before the program exited with status 0"},
+	} {
+		tp, err := parseString("Set Columns 30\nSet Rows 3\n"+tc.cmds, WithAssertions())
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = tp.Run(t.Context(), WithProgram(quitter), WithoutRecording())
+		switch {
+		case tc.err == "" && err != nil:
+			t.Errorf("%s: %v", tc.cmds, err)
+		case tc.err != "" && (err == nil || !strings.Contains(err.Error(), tc.err)):
+			t.Errorf("%s: error = %v, want one containing %q", tc.cmds, err, tc.err)
+		}
+	}
+}
+
 func TestAssertRejects(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ src, err string }{

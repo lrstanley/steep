@@ -236,9 +236,16 @@ func (t *Tape) start(ctx context.Context, s *reel.Session, st settings, program 
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		if err := program(ctx, s); err != nil && ctx.Err() == nil {
-			fail(fmt.Errorf("program: %w", err))
+		err := program(ctx, s)
+		if ctx.Err() != nil {
+			return
 		}
+		status := 0
+		if err != nil {
+			fail(fmt.Errorf("program: %w", err))
+			status = 1
+		}
+		_ = s.Exited(status)
 	}()
 	return sync.OnceFunc(func() {
 		stop()

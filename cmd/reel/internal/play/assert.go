@@ -175,19 +175,27 @@ func (a assertStep) run(ctx context.Context, r *runner) error {
 	defer cancel()
 	res, err := r.s.Wait(wctx, a.cond)
 	var werr *reel.WaitError
-	timedOut := errors.As(err, &werr) && ctx.Err() == nil && errors.Is(werr.Err, context.DeadlineExceeded)
+	var exit *reel.ExitError
+	failed := errors.As(err, &werr) && ctx.Err() == nil
+	exited := failed && errors.As(err, &exit)
+	timedOut := failed && errors.Is(werr.Err, context.DeadlineExceeded)
 	switch {
 	case a.absent && err == nil:
 		return fmt.Errorf("assertion failed: %s showed %s after %v of %v; the screen was:\n%s",
 			a.what, where(res.Matches), time.Since(start).Round(time.Millisecond), a.d, TrimScreen(res.Text))
-	case a.absent && timedOut:
+	case a.absent && (timedOut || exited):
+		// An exited program's screen no longer changes.
 		return nil
-	case timedOut:
+	case timedOut || exited:
+		when := fmt.Sprintf("within %v", a.d)
+		if exited {
+			when = fmt.Sprintf("before the program exited with status %d", exit.Status)
+		}
 		why := werr.Why
 		if why != "" {
 			why += "\n"
 		}
-		return fmt.Errorf("assertion failed: %s did not show within %v\n%sthe screen was:\n%s", a.what, a.d, why, TrimScreen(werr.Last))
+		return fmt.Errorf("assertion failed: %s did not show %s\n%sthe screen was:\n%s", a.what, when, why, TrimScreen(werr.Last))
 	}
 	return err
 }
