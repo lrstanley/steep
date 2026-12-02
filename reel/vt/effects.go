@@ -134,11 +134,37 @@ func (t *Terminal) onSize(_, _, out int32) int32 {
 	return 1
 }
 
-// onColorScheme reports a dark ColorScheme. This host has no light
-// palette switch. Returns 1 so Ghostty keeps the value.
+// onColorScheme reports the ColorScheme of the current background (see
+// [Terminal.colorSchemeLocked]). Returns 1 so Ghostty keeps the value.
 func (t *Terminal) onColorScheme(_, _, out int32) int32 {
-	t.mod.SetI32(out, 0, wasmvt.ColorSchemeDark)
+	t.mod.SetI32(out, 0, t.colorSchemeLocked())
 	return 1
+}
+
+// colorSchemeLocked returns the ColorScheme the current background makes,
+// which a program set with OSC 11 is: light when its perceived luminance is
+// over half, as Ghostty decides, and dark otherwise.
+func (t *Terminal) colorSchemeLocked() int32 {
+	bg := t.readRGB(wasmvt.TerminalDataColorBackground, t.bg)
+	if 299*int(bg.R)+587*int(bg.G)+114*int(bg.B) > 1000*0xff/2 {
+		return wasmvt.ColorSchemeLight
+	}
+	return wasmvt.ColorSchemeDark
+}
+
+// reportColorSchemeLocked sends the program a color scheme report
+// (CSI ? 997 ; 1 n for dark, 2 for light) when the background changed the
+// ColorScheme from was, and the program asked for reports with mode 2031.
+func (t *Terminal) reportColorSchemeLocked(was int32) {
+	now := t.colorSchemeLocked()
+	if now == was || t.replies == nil || !t.modeOn(2031) {
+		return
+	}
+	report := "\x1b[?997;1n"
+	if now == wasmvt.ColorSchemeLight {
+		report = "\x1b[?997;2n"
+	}
+	t.replies.Write([]byte(report))
 }
 
 // onDeviceAttributes fills GhosttyDeviceAttributes. primary is a

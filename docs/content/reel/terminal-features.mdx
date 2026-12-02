@@ -167,13 +167,14 @@ libghostty-vt applies SGR, and reel copies the result onto each cell as `Cell.St
 | `CSI ? 1004 h` | Focus events | Focus changes send a report | `Terminal.EncodeFocus`, `Session.Focus` |
 | `CSI ? 2004 h` | Bracketed paste | Pastes are wrapped | `Terminal.EncodePaste`, `Session.Paste` |
 | `CSI ? 2026 h` | Synchronized output | Reads return the frame from when the hold began, and exports make no frames during it. Waits count the output once it ends. As in Ghostty, a hold ends after 1s, or when the program exits, if the program doesn't end it, so one that dies part way through a frame doesn't freeze the screen. Exports time it by the recording, so they come out the same each time. | `Terminal.Held`, `vt.HoldTimeout`, `Session.WaitIdle` |
+| `CSI ? 2031 h` | Color scheme reports | Sends `CSI ? 997 ; 1 n` (dark) or `CSI ? 997 ; 2 n` (light) when the host's background changes the scheme | `Terminal.SetDefaultBackground`, `Session.SetDefaultBackground` |
 | `CSI ? 2048 h` | In-band size reports | Sends `CSI 48 ; rows ; cols ; height ; width t` when set and on each resize | `WithCellSize` sets the cell pixels |
 
 When several tracking modes are set, the highest number wins. For formats the order is 1016, 1006, 1015, then 1005.
 
 `Terminal.Mode` also recognizes these, and reel doesn't act on them itself:
 
-- By name: 6 (DECOM), 7 (DECAWM), 66 (DECNKM), 67 (DECBKM), 69 (DECLRMM), 1048 (save cursor), 2027 (grapheme clusters), and 2031 (color scheme reports).
+- By name: 6 (DECOM), 7 (DECAWM), 66 (DECNKM), 67 (DECBKM), 69 (DECLRMM), 1048 (save cursor), and 2027 (grapheme clusters).
 - By number only: 3, 4, 8, 40, 45, 1007, 1035, 1036, 1039, 1045, 2033, and 5522.
 
 Modes 1001 and 9001 aren't recognized. The [inspector](/reel/inspecting#the-inspector) still labels 9001 as `win32 input`, since it names what a program sent, not what the terminal did.
@@ -264,7 +265,7 @@ A session records each query as an annotation of kind `reel.query` (`reel.QueryK
 | `CSI 5 n` | DSR | `CSI 0 n` | `dsr` | `5` |
 | `CSI 6 n` | CPR | `CSI row ; col R` | `cpr` | `6` |
 | `CSI ? 6 n` | DECXCPR | `CSI ? row ; col ; 1 R` | `cpr` | `?6` |
-| `CSI ? 996 n` | Color scheme | `CSI ? 997 ; 1 n`, always dark | `color_scheme` | |
+| `CSI ? 996 n` | Color scheme | `CSI ? 997 ; 1 n` for a dark background, `CSI ? 997 ; 2 n` for a light one | `color_scheme` | |
 | `CSI ? 2026 $ p`, `CSI 4 $ p` | DECRQM | `CSI ? 2026 ; 2 $ y`: 1 set, 2 reset, 0 not recognized | `decrqm` | `?2026`, `4` |
 | `CSI ? u` | Kitty keyboard flags | `CSI ? 0 u` | `kitty_keyboard` | |
 | `OSC 10 ; ?`, `OSC 11 ; ?`, `OSC 12 ; ?` | Dynamic colors | `OSC 11 ; rgb:1111/1111/1111`, once the host or program has set that color | `osc_color` | `10`, `11`, `12` |
@@ -286,6 +287,8 @@ A session records each query as an annotation of kind `reel.query` (`reel.QueryK
 | `CSI 1 ; 1 ; 1 ; 1 ; 2 ; 2 * y` | DECRQCRA | `DCS 1 ! ~ FF3D ST`, only after `Terminal.SetChecksumReport(true)` | `decrqcra` | |
 
 `CSI ? 15 n` and other status numbers are recorded as `dsr`, with no reply.
+
+The color scheme is light when the current background, the host's or one the program set with OSC 11, has a perceived luminance (0.299 R + 0.587 G + 0.114 B) over one half, as Ghostty decides, and dark otherwise. A theme with a light background reports light.
 
 Some replies are recorded with no `Request`:
 

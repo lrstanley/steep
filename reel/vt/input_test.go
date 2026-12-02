@@ -278,8 +278,77 @@ func TestProgramColorsWin(t *testing.T) {
 	if want := "\x1b]10;rgb:1212/3434/5656\x07"; string(replies) != want {
 		t.Errorf("OSC 10 query = %q, want %q", replies, want)
 	}
-	if _, err := term.Write([]byte("\x1b]110\x07\x1b]111\x07\x1b]112\x07")); err != nil {
+	if _, err = term.Write([]byte("\x1b]110\x07\x1b]111\x07\x1b]112\x07")); err != nil {
 		t.Fatal(err)
 	}
 	check("reset", host)
+}
+
+// TestColorScheme checks that the color scheme a program reads follows the
+// background, the host's or its own, and that a program that enabled mode
+// 2031 is told when the host's turns from dark to light or back.
+func TestColorScheme(t *testing.T) {
+	t.Parallel()
+	term := openTest(t, 8, 2)
+	// unread reads the replies not yet read.
+	unread := func() string {
+		buf := make([]byte, 64)
+		n := 0
+		if len(term.replies.pending()) > 0 {
+			n, _ = term.Read(buf)
+		}
+		return string(buf[:n])
+	}
+	scheme := func(want string) {
+		t.Helper()
+		got, err := term.WriteReplies([]byte("\x1b[?996n"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(got) != want {
+			t.Errorf("color scheme = %q, want %q", got, want)
+		}
+		_ = unread()
+	}
+	const dark, light = "\x1b[?997;1n", "\x1b[?997;2n"
+	paper := color.NRGBA{R: 0xfd, G: 0xf6, B: 0xe3, A: 0xff}
+	scheme(dark)
+	if err := term.SetDefaultBackground(paper); err != nil {
+		t.Fatal(err)
+	}
+	scheme(light)
+	if _, err := term.Write([]byte("\x1b]11;#202020\x07")); err != nil {
+		t.Fatal(err)
+	}
+	scheme(dark)
+	if _, err := term.Write([]byte("\x1b]111\x07")); err != nil {
+		t.Fatal(err)
+	}
+	if err := term.SetDefaultBackground(color.NRGBA{A: 0xff}); err != nil {
+		t.Fatal(err)
+	}
+	if got := unread(); got != "" {
+		t.Fatalf("report before mode 2031 = %q, want none", got)
+	}
+
+	if _, err := term.Write([]byte("\x1b[?2031h")); err != nil {
+		t.Fatal(err)
+	}
+	for _, step := range []struct {
+		set  func(color.Color) error
+		c    color.Color
+		want string
+	}{
+		{term.SetDefaultBackground, paper, light},
+		{term.SetDefaultBackground, color.NRGBA{R: 0xe0, G: 0xe0, B: 0xe0, A: 0xff}, ""},
+		{term.SetBackground, color.NRGBA{A: 0xff}, dark},
+		{term.SetBackground, nil, light},
+	} {
+		if err := step.set(step.c); err != nil {
+			t.Fatal(err)
+		}
+		if got := unread(); got != step.want {
+			t.Errorf("report after setting %v = %q, want %q", step.c, got, step.want)
+		}
+	}
 }

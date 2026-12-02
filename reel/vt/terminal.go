@@ -603,10 +603,17 @@ func (t *Terminal) SetForeground(c color.Color) error {
 	return t.applyColorLocked(wasmvt.TerminalOptionColorForeground, firstColor(c, t.fgDefault))
 }
 
-// SetBackground sets the current background. Nil clears it back to the default.
+// SetBackground sets the current background. Nil clears it back to the
+// default. A program that enabled mode 2031 is sent a color scheme report
+// when the change turns the background from dark to light or back, as with
+// [Terminal.SetDefaultBackground].
 func (t *Terminal) SetBackground(c color.Color) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	if t.idle {
+		return errClosed
+	}
+	defer t.reportColorSchemeLocked(t.colorSchemeLocked())
 	t.bgOverride = c
 	return t.applyColorLocked(wasmvt.TerminalOptionColorBackground, firstColor(c, t.bgDefault))
 }
@@ -630,10 +637,17 @@ func (t *Terminal) SetDefaultForeground(c color.Color) error {
 	return t.applyColorLocked(wasmvt.TerminalOptionColorForeground, c)
 }
 
-// SetDefaultBackground sets the color used when the current background is cleared.
+// SetDefaultBackground sets the color used when the current background is
+// cleared. The background's luminance is the color scheme the terminal
+// reports (CSI ? 996 n), and a program that enabled mode 2031 is sent a
+// report (CSI ? 997 ; 1 n for dark, 2 for light) when it changes.
 func (t *Terminal) SetDefaultBackground(c color.Color) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	if t.idle {
+		return errClosed
+	}
+	defer t.reportColorSchemeLocked(t.colorSchemeLocked())
 	t.bgDefault = c
 	if t.bgOverride != nil {
 		return nil
