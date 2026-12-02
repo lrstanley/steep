@@ -1,0 +1,193 @@
+---
+title: Reel CLI vs VHS
+description: Why to run your VHS tapes with reel, what reel adds, and how to switch.
+---
+
+If you make terminal demos with [VHS](https://github.com/charmbracelet/vhs), you already have what reel needs. `reel run` reads VHS tapes, so nearly all the ones you have run as they are. Everything on this page is then one `Set`, one tape command, or one flag away.
+
+```console
+$ reel run demo.tape
+demo.tape: wrote demo.gif
+```
+
+<Demo src="captions-demo.webp" alt="The tea shop driven from a tape, with captions at the top and callouts pointing at what to press" cast="captions-demo.cast" caption="A tape with captions and callouts, which VHS has no way to draw." />
+
+## At a glance
+
+| | VHS | reel |
+| --- | --- | --- |
+| Runs `.tape` files | Yes | Yes, [nearly all of them](/cli/tapes#whats-not-supported) unchanged |
+| Needs installed | ffmpeg, ttyd, and a headless Chromium | Nothing, apart from ffmpeg for MP4 and WebM |
+| Fonts | The ones installed where it runs | JetBrains Mono, Nerd Font icons, and color emoji, built in |
+| Waits | A regular expression | A regular expression or plain text, and mouse commands wait for their target |
+| Mouse | No | [Click, hover, drag, and wheel](/cli/tapes#mouse), drawn in the recording |
+| Keys pressed, notifications | No | A [key overlay and toasts](/cli/appearance#keys) |
+| Zoom, highlight, redaction | No | [Yes](/cli/effects), at a moment or between two marks |
+| Captions and callouts | No | [Yes](/cli/effects#captions), with pauses for reading |
+| Title cards, pauses at a mark | No | [Yes](/cli/effects#cards) |
+| Progress bars, program status, scrollbars, failed commands | No | [Drawn from what the program sends](/reel/rendering#terminal-indicators), some on request |
+| Render again without running again | No | From a [`.cast`](/cli/edit-recordings), on any machine |
+| Tests | Writes text output for you to compare | [`reel test`](/cli/test), with waits, snapshots, and exit codes, and nothing rendered |
+| Drive a program from a script or an AI agent | No | [`reel session`](/cli/sessions) |
+
+## One binary, no browser
+
+VHS runs your shell in [ttyd](https://github.com/tsl0922/ttyd), takes screenshots of it in a headless Chromium, and hands those to ffmpeg. That's three programs to have on every laptop and CI runner that makes demos, and a browser to start for every tape.
+
+reel has its own terminal emulator, a build of [libghostty-vt](/reel/terminal-features), and its own renderer, compiled into one binary. It encodes GIF, WebP, PNG, and asciicast itself, so those [need nothing else](/reel/formats). Only MP4 and WebM need [ffmpeg](/cli/outputs#encoders). There's no browser to download, start, or wait for, and no web page between your program and the recording.
+
+See [installation](/cli#installation), and [how a recording becomes files](/reel/how-it-works).
+
+## Fonts and icons with nothing to install
+
+A browser draws with the fonts installed on the machine, so a VHS recording changes with whoever runs it, and an icon from a [Nerd Font](https://www.nerdfonts.com) is a box unless that machine has a patched font installed.
+
+reel embeds [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono), the Nerd Font symbols, and a color emoji set. Icons from a prompt like Starship, or from a file manager like yazi, draw with the default font, and a recording looks the same on your laptop and in CI. `--font` uses any font you have installed, and [`reel fonts`](/cli/commands/fonts) lists them. See [Fonts](/cli/appearance#fonts).
+
+## More you can say in a tape
+
+reel adds commands and settings to the tape language. VHS can't read them, but reel still reads the VHS ones.
+
+### Wait for what you mean
+
+`Wait "Saved"` waits for that text, with no regular expression to escape, and `Wait+Screen "Saved"` looks for it anywhere on the screen. Mouse commands wait for the text they point at, so they don't need a `Wait` of their own. See [Waiting](/cli/tapes#waiting).
+
+```tape
+Type "teashop" Enter
+Wait+Screen "Sencha"
+Down Enter
+Wait+Screen@30s "is ready"
+```
+
+### Use the mouse
+
+`Click`, `Hover`, `Drag`, and `Wheel` point at a cell or at text on the screen, and `Set MouseOverlay true` draws the pointer and its clicks, so it doesn't look like the program changes by itself. See [Mouse](/cli/tapes#mouse).
+
+<Demo src="effect-mouse.webp" alt="The shop driven with the mouse, with the pointer and its clicks drawn" />
+
+### Show what was pressed
+
+`Set KeyOverlay true` shows each key as it's pressed, combinations included, so someone watching can follow along. `Set Toasts true` shows the notifications your program sends, and its clipboard writes. See [Keys](/cli/appearance#keys) and [Toasts](/cli/appearance#toasts).
+
+<Demo src="effect-keys.webp" alt="The shop with chips in the corner showing the keys as they are pressed" cast="tour.cast" />
+
+### Point at what matters
+
+`Highlight` dims everything but part of the screen, and `Zoom` eases in on it. `Caption` puts a line of text at the top or bottom, and `Callout` puts a box next to cells of the screen, with a caret pointing at them. Each takes a [region](/cli/effects#spec): rows, a rectangle, some text, or a regular expression.
+
+```tape
+Mark "brew:start"
+Zoom "cells=1,10,38,14;between=brew:start,brew:done"
+Callout "text=Oolong;spotlight;pause=2s" "Press enter to brew it"
+Enter
+Wait+Screen "is ready"
+Mark "brew:done"
+```
+
+<DemoGrid>
+  <Demo src="cli-highlight.webp" alt="The screen dimmed except for one row, during a brew" caption="Highlight" />
+  <Demo src="cli-zoom.webp" alt="The view easing in on the status area during a brew" caption="Zoom" />
+</DemoGrid>
+
+### Pause on purpose
+
+In VHS, a pause is a `Sleep` in the tape, decided when you record. reel can also pause the playback when it renders, with a badge, at a [mark](/cli/tapes#marks) or at the end. A caption or callout can pause for as long as it takes to read, with `pause=auto`, and `Set CaptionPause auto` does that for every caption. Title cards go before and after. See [Pauses](/cli/effects#pauses), [Cards](/cli/effects#cards), and [Captions](/cli/effects#captions).
+
+```console
+reel run demo.tape --pause-at brew:start --hold-last 2s --intro 1s --intro-line "The Tea Shop"
+```
+
+### Hide secrets
+
+`Redact "env=GITHUB_TOKEN"` blurs, blocks, or replaces a token wherever it shows, and `--redact-regexp` hides anything that matches a pattern. See [Secrets](/cli/effects#secrets).
+
+## Draws what your terminal draws
+
+Modern programs tell their terminal more than what to show, and reel draws that too:
+
+- Progress bars, from OSC 9;4, which a Bubble Tea program can send.
+- Program status, from OSC 7501, as an icon, title, and message in the title bar.
+- A scrollbar, with a tick for each command, and a badge on the row of each command that exited with an error, from OSC 133 and its exit codes.
+- Hyperlinks underlined, from OSC 8, and a flash for the bell.
+- Kitty graphics.
+
+Progress bars, program status, and Kitty graphics are on by default. The rest are a flag each, `--scrollbar`, `--prompt-marks`, `--link-underline`, and `--bell`, or `Set Scrollbar true` and the like in a tape.
+
+<DemoGrid>
+  <Demo src="indicator-scrollbar.png" alt="A shell's output with a scrollbar, a progress bar, and a program status in the title" caption="Scrollbar, progress, and program status" />
+  <Demo src="indicator-prompt-marks.png" alt="The same, with a badge on the failed command's row and ticks on the scrollbar" caption="A badge on a failed command" />
+</DemoGrid>
+
+See [Terminal indicators](/reel/rendering#terminal-indicators), and [every sequence reel tracks](/reel/terminal-features).
+
+## Record once, render any time
+
+VHS writes the finished files. To change the window, the frame rate, or the format, you run the tape again, on a machine with your program, its build tools, and whatever it talks to.
+
+reel can keep the recording separate from how it looks. A tape's `.cast` output is an [asciicast](https://docs.asciinema.org/manual/asciicast/v2/) file, which asciinema and its player read. reel stores more in it: marks, captions, mouse input, and effects. [`reel export`](/cli/commands/export) renders it again later, as anything, with any [look](/cli/appearance) or [effect](/cli/effects):
+
+```console
+# Where your program and its tools are:
+reel run demo.tape -o demo.cast
+
+# Anywhere, later, such as the job that builds your docs:
+reel export demo.cast -o demo.webp -o demo.mp4 --chrome --keys --margin 64 --backdrop "135deg #674eff #ff6b9d" --shadow "0 18 40"
+```
+
+A `.cast` is small, so it can be checked in, and the docs build doesn't need your development tools. It holds everything the program drew, so a tape that uses `Hide` or `Redact` writes it [in a separate run](/cli/outputs#cast-and-hiding-things). You can also [cut it](/cli/edit-recordings#cut-it) between marks, take [a still at a mark](/cli/edit-recordings#take-a-screenshot), [play it](/cli/commands/play) in your terminal, or step through every event in the [inspector](/reel/inspecting#the-inspector).
+
+## Tapes as tests
+
+VHS can write the screen as text, to compare with a file you keep, but it still records the whole tape through the browser to do it.
+
+[`reel test`](/cli/test) runs tapes and renders nothing, so it's fast. A `Wait` that times out fails the tape, `Snapshot NAME` compares the screen with a golden file, and `--update` writes them. The exit code is 3 when a tape fails, so it works in CI as is, and `--artifacts` writes a `.cast` and a GIF of each failure, to open in the inspector.
+
+```console
+reel test tests/ --artifacts out/
+```
+
+The same tape can be a test in CI and a demo in your README.
+
+## Beyond tapes
+
+- [`reel rec`](/cli/record) records you using a program, into a `.cast` to render later. VHS's `record` writes a tape of what you typed.
+- [`reel session`](/cli/sessions) runs a program in the background and drives it one command at a time, so a shell script or an AI agent can use any TUI, wait for what it expects, and save the recording.
+- [`reel attach`](/cli/record#render-script1-recordings) renders a `script(1)` recording.
+- `-o` repeats, so one run writes a GIF, an MP4, and stills at each mark, with [options](/cli/outputs#options) such as a size limit for the GIF, and up to 240 frames a second for video.
+- [Tapes you didn't write](/cli/tapes#tapes-you-didnt-write) can be run with commands denied, and held to limits on time and size.
+- For Go programs, the same recordings, formats, and effects are in the [reel library](/reel) and in [steep](/steep), a test harness that records failures.
+
+## Switching
+
+<Steps>
+<Step>
+
+[Install reel](/cli#installation).
+
+</Step>
+<Step>
+
+Run a tape you have:
+
+```console
+reel run demo.tape
+```
+
+[What's not supported](/cli/tapes#whats-not-supported) lists the few VHS features reel doesn't run, and reel warns about those it treats differently.
+
+</Step>
+<Step>
+
+Add what VHS couldn't do:
+
+```tape
+Set KeyOverlay true
+Set MouseOverlay true
+Output demo.webp
+Output demo.cast
+```
+
+</Step>
+</Steps>
+
+The [quickstart](/cli/quickstart) goes further, and [Tapes](/cli/tapes) has every command and setting.
