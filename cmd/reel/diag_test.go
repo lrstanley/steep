@@ -36,6 +36,7 @@ func TestDiagnostics(t *testing.T) {
 		{&tape.Error{Pos: tape.Pos{Line: 1, Col: 1}, Err: errors.New("no file")}, path + ":1:1: error: no file\n  1 | Type \"hi\"\n    | ^\n"},
 		{&tape.Error{Err: errors.New("no position")}, path + ": error: no position\n"},
 		{errors.New("plain"), path + ": error: plain\n"},
+		{errors.New("tape: no room"), path + ": error: no room\n"},
 	}
 	for _, tt := range tests {
 		var b strings.Builder

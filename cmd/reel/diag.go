@@ -94,10 +94,11 @@ func (s sources) excerpt(pos tape.Pos, style lipgloss.Style) string {
 // writeDiagnostic writes err, an error or warning as kind says, as
 // compilers do: "file:line:col: kind: message" for a [*tape.Error] at a
 // position, then the line of the tape with a caret under the column, and
-// "path: kind: message", with the path of the tape, for any other.
+// "path: kind: message", with the path of the tape, for any other, without
+// the "tape: " some start with, which the path says.
 func writeDiagnostic(w io.Writer, src sources, path, kind string, err error) {
 	style := diagStyles[kind]
-	where, msg, excerpt := path, err.Error(), ""
+	where, msg, excerpt := path, strings.TrimPrefix(err.Error(), "tape: "), ""
 	if te, ok := errors.AsType[*tape.Error](err); ok {
 		msg = te.Err.Error()
 		pos := te.Pos
