@@ -730,6 +730,17 @@ func (c *compiler) addKey(tok syntax.Token, name string) error {
 	return nil
 }
 
+// The modifiers of Wait, Assert, and AssertAbsent: whether they check the
+// cursor's line or the whole screen.
+const (
+	scopeLine   = "Line"
+	scopeScreen = "Screen"
+)
+
+// scopes are the modifiers of Wait, Assert, and AssertAbsent, for a
+// suggestion.
+var scopes = []string{scopeLine, scopeScreen}
+
 // wait compiles Wait[+Line|+Screen][@timeout] [/regexp/|"text"].
 func (c *compiler) wait(cmd syntax.Command) error {
 	w := waitStep{timeout: c.tape.settings.waitTimeout, re: c.tape.settings.waitPattern}
@@ -737,10 +748,10 @@ func (c *compiler) wait(cmd syntax.Command) error {
 		switch {
 		case i > 0:
 			return c.errorf(scope.Pos, "Wait takes one of +Line or +Screen")
-		case scope.Text == "Screen":
+		case scope.Text == scopeScreen:
 			w.screen = true
-		case scope.Text != "Line":
-			return c.errorf(scope.Pos, "Wait+ expects Line or Screen%s", suggest.DidYouMean(scope.Text, slices.Values([]string{"Line", "Screen"})))
+		case scope.Text != scopeLine:
+			return c.errorf(scope.Pos, "Wait+ expects Line or Screen%s", suggest.DidYouMean(scope.Text, slices.Values(scopes)))
 		}
 	}
 	if cmd.At != nil {

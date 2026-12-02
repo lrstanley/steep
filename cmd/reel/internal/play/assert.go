@@ -9,8 +9,10 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"time"
 
+	"getsteep.dev/steep/cmd/reel/internal/suggest"
 	syntax "getsteep.dev/steep/cmd/reel/internal/tape"
 	"getsteep.dev/steep/reel"
 	"getsteep.dev/steep/reel/vt"
@@ -63,10 +65,10 @@ func (c *compiler) assert(cmd syntax.Command) error {
 		switch {
 		case i > 0:
 			return c.errorf(scope.Pos, "%s takes one of +Screen or +Line", name)
-		case scope.Text == "Line":
+		case scope.Text == scopeLine:
 			line = true
-		case scope.Text != "Screen":
-			return c.errorf(scope.Pos, "%s+ expects Screen or Line", name)
+		case scope.Text != scopeScreen:
+			return c.errorf(scope.Pos, "%s+ expects Screen or Line%s", name, suggest.DidYouMean(scope.Text, slices.Values(scopes)))
 		}
 	}
 	if cmd.At != nil {
