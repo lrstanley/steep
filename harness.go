@@ -131,6 +131,9 @@ func NewHarness(tb testing.TB, model tea.Model, opts ...Option) *Harness {
 		_, h.runErr = h.program.Run()
 		kill()
 		h.noteExit(h.runErr)
+		// So a wait for what the program never drew ends now, rather than at
+		// its timeout. The session may have closed already.
+		_ = h.session.Exited(exitStatus(h.runErr))
 		close(h.done)
 	}()
 

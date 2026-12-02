@@ -464,6 +464,19 @@ func (h *Harness) noteExit(err error) {
 	_ = h.record(&n)
 }
 
+// exitStatus is the exit status a program in the same process ends with,
+// for its [reel.Exit] event: 0 when it quit, -1 when it was killed, as a
+// process killed by a signal has no status, and 1 when it failed.
+func exitStatus(err error) int {
+	switch {
+	case programFailed(err):
+		return 1
+	case err != nil:
+		return -1
+	}
+	return 0
+}
+
 // resultNote is a "steep.result" annotation, recorded by [Harness.Close].
 type resultNote struct {
 	Test       string `json:"test"`

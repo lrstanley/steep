@@ -232,3 +232,21 @@ func TestCancelBeforeRun(t *testing.T) {
 		t.Fatal("Run did not return after an earlier cancel")
 	}
 }
+
+// TestHarnessWaitAfterQuit checks that a wait ends once the program has
+// quit, rather than at its timeout, and says why.
+func TestHarnessWaitAfterQuit(t *testing.T) {
+	t.Parallel()
+	tb := &fakeTB{TB: t}
+	h := NewHarness(tb, rootTestModel{}, WithIgnoreEnv(true), WithWindowSize(20, 2))
+	h.Wait("size=20x2")
+	h.QuitProgram()
+	start := time.Now()
+	runFailing(func() { h.Wait("never", WithTimeout(time.Minute)) })
+	if elapsed := time.Since(start); elapsed > 30*time.Second {
+		t.Errorf("Wait took %v, want it to end at the quit", elapsed)
+	}
+	if errs := strings.Join(tb.errors(), "\n"); !strings.Contains(errs, "program exited with status 0") {
+		t.Fatalf("errors = %q, want the exit", errs)
+	}
+}

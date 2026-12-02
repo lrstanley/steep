@@ -596,6 +596,25 @@ func (s *Session) Annotate(a Annotation) error {
 	return s.change(func() (Event, error) { return a, nil })
 }
 
+// Exited appends an [Exit] event with status for a program the host runs
+// itself rather than through [Session.Exec], such as a Bubble Tea program in
+// the same process, once it has ended and written all its output. Waits
+// then end as they do once an [Exec] process exits (see [ExitError]). It
+// does nothing once an exit is recorded, and returns an error while an
+// [Exec] process runs.
+func (s *Session) Exited(status int) error {
+	return s.change(func() (Event, error) {
+		if s.running {
+			return nil, errors.New("reel: Exited while an Exec process runs")
+		}
+		var ev Event
+		if s.exit == nil {
+			ev = Exit{Status: status}
+		}
+		return ev, nil
+	})
+}
+
 // caller is [Caller] for [WithSource], or nil without it or a caller.
 func (s *Session) caller() *Source {
 	if !s.source {

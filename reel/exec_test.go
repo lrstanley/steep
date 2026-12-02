@@ -369,3 +369,42 @@ func TestExecStops(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 }
+
+// TestSessionExited checks the exit of a program the host runs itself:
+// waits end at it, it is recorded once, and not while an Exec process runs.
+func TestSessionExited(t *testing.T) {
+	t.Parallel()
+	s := openTest(t, 20, 2)
+	write(t, s, "bye")
+	go func() {
+		time.Sleep(50 * ms)
+		_ = s.Exited(0)
+	}()
+	_, err := s.Wait(t.Context(), Contains("never"))
+	var exit *ExitError
+	if !errors.As(err, &exit) || exit.Status != 0 {
+		t.Fatalf("Wait = %v, want a WaitError wrapping ExitError{0}", err)
+	}
+	if err = s.Exited(1); err != nil {
+		t.Fatalf("second Exited = %v", err)
+	}
+	exits := 0
+	for ev := range s.Timeline().Events() {
+		if _, ok := ev.(Exit); ok {
+			exits++
+		}
+	}
+	if exits != 1 {
+		t.Fatalf("%d Exit events, want 1", exits)
+	}
+
+	ctx, cancel := context.WithCancel(t.Context())
+	p := execTest(ctx, t, s, bash(t, "sleep 10"))
+	t.Cleanup(func() {
+		cancel()
+		_, _ = p.Wait()
+	})
+	if err = s.Exited(0); err == nil {
+		t.Fatal("Exited while an Exec process runs succeeded")
+	}
+}
