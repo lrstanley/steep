@@ -257,19 +257,48 @@ func (t *Terminal) onPrompt(_, _, req int32) {
 }
 
 // onHold is the synchronized-output hold (mode 2026). held is a
-// C bool. The first hold freezes the last captured frame so reads
-// do not show a partial update.
+// C bool. The emulator calls it only when the mode changes. The first
+// hold freezes the last captured frame so reads do not show a partial
+// update.
 func (t *Terminal) onHold(_, _, held int32) {
 	if held != 0 {
 		if !t.held {
 			t.frozen, t.frozenCur = t.captureFrame()
+			t.heldAt = t.clock()
 		}
 		t.held = true
 		return
 	}
+	t.endHoldLocked()
+}
+
+// endHoldLocked ends the synchronized-output hold, so reads show the
+// screen as it is.
+func (t *Terminal) endHoldLocked() {
 	t.held = false
 	t.frozen = nil
 	t.gridFresh = false
+}
+
+// holdingLocked reports whether synchronized output holds the screen,
+// first ending a hold [HoldTimeout] has passed on.
+func (t *Terminal) holdingLocked() bool {
+	if t.held && t.clock()-t.heldAt >= HoldTimeout {
+		t.releaseHoldLocked()
+	}
+	return t.held
+}
+
+// releaseHoldLocked ends the hold and turns mode 2026 off, as Ghostty does
+// when a hold times out, so the program's next CSI ? 2026 h begins another.
+func (t *Terminal) releaseHoldLocked() {
+	t.endHoldLocked()
+	n := wasmvt.SizeTerminalModeConfig
+	t.mod.Zero(t.scratch, n)
+	t.mod.SetU16(t.scratch, 0, packMode(Mode{Number: 2026}))
+	// A failure leaves the mode set, which only keeps the program's next
+	// CSI ? 2026 h from beginning a hold.
+	_ = t.mod.SetOption(t.term, wasmvt.TerminalOptionMode, t.scratch)
 }
 
 func (t *Terminal) onReset(_, _ int32) {

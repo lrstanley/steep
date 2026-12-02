@@ -177,6 +177,8 @@ func (t *Terminal) writeOutputLocked(p []byte) (int, error) {
 	if t.idle {
 		return 0, errors.New("vt: terminal is closed")
 	}
+	// A hold that has timed out ends before p, which may begin another.
+	t.holdingLocked()
 	if err := t.writeLocked(p); err != nil {
 		return 0, err
 	}
@@ -350,7 +352,7 @@ func (t *Terminal) Size() (cols, rows int) {
 func (t *Terminal) Text() string {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if t.held && t.frozen != nil {
+	if t.holdingLocked() && t.frozen != nil {
 		return t.frozen.Text()
 	}
 	return t.screenLocked().Text()
@@ -378,7 +380,7 @@ func (t *Terminal) Cursor() Cursor {
 }
 
 func (t *Terminal) cursorLocked() Cursor {
-	if t.held && t.frozen != nil {
+	if t.holdingLocked() && t.frozen != nil {
 		return t.frozenCur
 	}
 	if !t.gridFresh {
@@ -398,7 +400,7 @@ func (t *Terminal) GridGeneration() uint64 {
 }
 
 func (t *Terminal) gridGenerationLocked() uint64 {
-	if t.held && t.frozen != nil {
+	if t.holdingLocked() && t.frozen != nil {
 		return t.frozen.Generation()
 	}
 	if !t.gridFresh {
@@ -407,12 +409,44 @@ func (t *Terminal) gridGenerationLocked() uint64 {
 	return t.grid.Generation()
 }
 
-// Held reports synchronized-output mode 2026. Image capture skips frames
-// while this is true.
+// HoldTimeout is the longest synchronized output (mode 2026) holds the
+// screen, as in Ghostty, so a program that never ends a hold, such as one
+// that dies part way through a frame, does not freeze the screen for good.
+// It is counted on the terminal's clock (see [WithClock]) from when the hold
+// began. A replay's clock is the time of the event it applies, so where a
+// hold ends does not depend on how fast the replay runs. Once it passes,
+// the hold ends, and mode 2026 is turned off, as Ghostty does; the
+// emulator does not see a CSI ? 2026 h that sets the mode again while it is
+// set, so unlike in Ghostty, one does not restart the time.
+const HoldTimeout = time.Second
+
+// Held reports whether synchronized output (mode 2026) holds the screen:
+// the program has begun a hold and not ended it, and [HoldTimeout] has not
+// passed since. Image capture skips frames while this is true.
 func (t *Terminal) Held() bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	return t.held
+	return t.holdingLocked()
+}
+
+// HoldExpires returns when, on the terminal's clock, the synchronized-output
+// hold that holds the screen ends unless the program ends it first (see
+// [HoldTimeout]). ok is false when [Terminal.Held] is.
+func (t *Terminal) HoldExpires() (at time.Duration, ok bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.heldAt + HoldTimeout, t.holdingLocked()
+}
+
+// EndHold ends the synchronized-output hold that holds the screen, if any,
+// as [HoldTimeout] passing would, such as once the program has exited, so
+// reads show the screen as it is.
+func (t *Terminal) EndHold() {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.held {
+		t.releaseHoldLocked()
+	}
 }
 
 // Title returns the last OSC 0 / OSC 2 title.

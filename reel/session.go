@@ -436,6 +436,8 @@ func (s *Session) change(fn func() (Event, error)) error {
 	}
 	if e, ok := ev.(Exit); ok {
 		s.exit = &ExitError{Status: e.Status}
+		// The program can no longer end a hold, so the screen it left shows.
+		s.term.EndHold()
 	}
 	return nil
 }

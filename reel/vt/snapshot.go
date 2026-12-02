@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"image/color"
 	"slices"
+	"time"
 
 	"getsteep.dev/steep/reel/vt/internal/wasmvt"
 )
@@ -101,8 +102,10 @@ type termState struct {
 	bell Bell
 	// alt is true when the alternate screen is active.
 	alt bool
-	// held is true during synchronized output (mode 2026).
-	held bool
+	// held is true during synchronized output (mode 2026), and heldAt is
+	// when the hold began, on the clock. It ends [HoldTimeout] after.
+	held   bool
+	heldAt time.Duration
 	// frozen is the grid captured when the current hold started. Reads
 	// return it instead of a partial update. frozenCur is its caret.
 	frozen    *Buffer

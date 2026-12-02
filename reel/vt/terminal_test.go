@@ -409,6 +409,59 @@ func TestRenderHoldSkipsFrame(t *testing.T) {
 	}
 }
 
+// TestRenderHoldExpires checks that a hold the program never ends stops
+// holding the screen after [HoldTimeout] on the terminal's clock, so the
+// program can begin another, and that EndHold ends it.
+func TestRenderHoldExpires(t *testing.T) {
+	t.Parallel()
+	var now time.Duration
+	term, err := testRuntime.Open(context.Background(), 8, 2, WithClock(func() time.Duration { return now }))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = term.Close() })
+	held := func(want bool, text string) {
+		t.Helper()
+		if term.Held() != want || !strings.Contains(term.Text(), text) {
+			t.Fatalf("at %v: held = %v, text %q, want %v and %q", now, term.Held(), term.Text(), want, text)
+		}
+	}
+
+	now = 100 * time.Millisecond
+	writeTerm(t, term, "A\x1b[?2026hB")
+	if at, ok := term.HoldExpires(); !ok || at != now+HoldTimeout {
+		t.Fatalf("HoldExpires = %v, %v, want %v", at, ok, now+HoldTimeout)
+	}
+	now += HoldTimeout - time.Millisecond
+	held(true, "A")
+	now += time.Millisecond
+	held(false, "AB")
+
+	if on, _ := term.Mode(Mode{Number: 2026}); on {
+		t.Fatal("mode 2026 is still set after the hold timed out")
+	}
+
+	// Begun again after it timed out, the hold freezes the screen anew.
+	writeTerm(t, term, "\x1b[?2026hC")
+	held(true, "AB")
+	// Output after the time ends the hold before it is parsed, so a hold it
+	// begins is a new one.
+	now += HoldTimeout
+	writeTerm(t, term, "D\x1b[?2026hE")
+	held(true, "ABCD")
+	if at, ok := term.HoldExpires(); !ok || at != now+HoldTimeout {
+		t.Fatalf("HoldExpires = %v, %v, want %v", at, ok, now+HoldTimeout)
+	}
+
+	term.EndHold()
+	held(false, "ABCDE")
+	if _, ok := term.HoldExpires(); ok {
+		t.Fatal("HoldExpires reports a hold after EndHold")
+	}
+	writeTerm(t, term, "\x1b[?2026hF")
+	held(true, "ABCDE")
+}
+
 func TestScrollbackReenabledOnCheckout(t *testing.T) {
 	t.Parallel()
 	rt := NewRuntime(1)

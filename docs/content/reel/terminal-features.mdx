@@ -166,7 +166,7 @@ libghostty-vt applies SGR, and reel copies the result onto each cell as `Cell.St
 | `CSI ? 1016 h` | SGR pixel mouse | Selects the report format | `Terminal.EncodeMouse` |
 | `CSI ? 1004 h` | Focus events | Focus changes send a report | `Terminal.EncodeFocus`, `Session.Focus` |
 | `CSI ? 2004 h` | Bracketed paste | Pastes are wrapped | `Terminal.EncodePaste`, `Session.Paste` |
-| `CSI ? 2026 h` | Synchronized output | Reads return the frame from when the hold began, and exports make no frames during it. Waits count the output once it ends. | `Terminal.Held`, `Session.WaitIdle` |
+| `CSI ? 2026 h` | Synchronized output | Reads return the frame from when the hold began, and exports make no frames during it. Waits count the output once it ends. As in Ghostty, a hold ends after 1s, or when the program exits, if the program doesn't end it, so one that dies part way through a frame doesn't freeze the screen. Exports time it by the recording, so they come out the same each time. | `Terminal.Held`, `vt.HoldTimeout`, `Session.WaitIdle` |
 | `CSI ? 2048 h` | In-band size reports | Sends `CSI 48 ; rows ; cols ; height ; width t` when set and on each resize | `WithCellSize` sets the cell pixels |
 
 When several tracking modes are set, the highest number wins. For formats the order is 1016, 1006, 1015, then 1005.

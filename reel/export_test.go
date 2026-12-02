@@ -127,6 +127,27 @@ func TestExportReplayRules(t *testing.T) {
 	}
 }
 
+// TestExportHoldTimesOut checks that a synchronized-output hold the program
+// never ends stops holding back frames after [vt.HoldTimeout] of the
+// timeline's time, and once the program exits.
+func TestExportHoldTimesOut(t *testing.T) {
+	t.Parallel()
+	tl := buildTimeline(Header{Cols: 6, Rows: 1},
+		outAt(0, "a"),
+		outAt(100, "\x1b[?2026hb"),
+		outAt(3000, "c"),
+		// A hold the program dies in shows its end at the exit.
+		outAt(3100, "\x1b[?2026hd"),
+		Exit{event: at(3300)},
+	)
+	assertFrames(t, exportFrames(t, tl, Profile{FPS: 100}),
+		wantFrame{"a", 0, 1100 * ms, true},
+		wantFrame{"ab", 1100 * ms, 1900 * ms, true},
+		wantFrame{"abc", 3000 * ms, 300 * ms, true},
+		wantFrame{"abcd", 3300 * ms, 10 * ms, true},
+	)
+}
+
 // TestExportPristine checks that the blank terminal a program starts on is a
 // frame of its own unless the header skips it.
 func TestExportPristine(t *testing.T) {

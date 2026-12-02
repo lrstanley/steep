@@ -35,7 +35,7 @@ var asciiRunes = func() (runes [128]string) {
 // screenLocked returns the frozen frame during a synchronized-output
 // hold. Otherwise it refreshes from the render state.
 func (t *Terminal) screenLocked() *Buffer {
-	if t.held && t.frozen != nil {
+	if t.holdingLocked() && t.frozen != nil {
 		return t.frozen
 	}
 	return t.refreshLocked()

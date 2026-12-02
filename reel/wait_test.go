@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"getsteep.dev/steep/reel/region"
+	"getsteep.dev/steep/reel/vt"
 )
 
 func TestConditions(t *testing.T) {
@@ -551,6 +552,35 @@ func TestSessionWaitIdle(t *testing.T) {
 		}
 		if elapsed := time.Since(start); elapsed != 55*time.Millisecond {
 			t.Fatalf("WaitIdle returned after %s, want the hold to end at 50ms and be quiet for 5ms", elapsed)
+		}
+	})
+}
+
+// TestSessionWaitHoldTimesOut checks that waits see output a
+// synchronized-output hold the program never ends holds back once
+// [vt.HoldTimeout] passes, or the program exits.
+func TestSessionWaitHoldTimesOut(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		s := openTest(t, 10, 2)
+		write(t, s, "a\x1b[?2026hlater")
+		start := time.Now()
+		if _, err := s.Wait(t.Context(), Contains("later")); err != nil {
+			t.Fatal(err)
+		}
+		if elapsed := time.Since(start); elapsed != vt.HoldTimeout {
+			t.Fatalf("Wait returned after %s, want the hold to time out at %s", elapsed, vt.HoldTimeout)
+		}
+
+		// A program that exits in a hold leaves the screen as it wrote it.
+		write(t, s, "\x1b[?2026hgone")
+		exitLater(s, 10*time.Millisecond, 1)
+		start = time.Now()
+		if _, err := s.Wait(t.Context(), Contains("gone")); err != nil {
+			t.Fatal(err)
+		}
+		if elapsed := time.Since(start); elapsed != 10*time.Millisecond {
+			t.Fatalf("Wait returned after %s, want at the exit", elapsed)
 		}
 	})
 }

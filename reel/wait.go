@@ -441,14 +441,22 @@ func (s *Session) ScreenText() (ScreenText, error) {
 }
 
 // await runs step now, and again after each event appended to the
-// timeline and each time timer (if any) fires, until step reports done or
-// fails, the session closes (which step sees as [ErrClosed]), or ctx is
-// done, returning its cause. step learns whether the timer woke it.
+// timeline, each time timer (if any) fires, and when a synchronized-output
+// hold times out (see [vt.HoldTimeout]), which no event marks, until step
+// reports done or fails, the session closes (which step sees as
+// [ErrClosed]), or ctx is done, returning its cause. step learns whether
+// the timer woke it.
 func (s *Session) await(ctx context.Context, timer *time.Timer, step func(fired bool) (bool, error)) error {
 	var tick <-chan time.Time
 	if timer != nil {
 		tick = timer.C
 	}
+	var hold *time.Timer
+	defer func() {
+		if hold != nil {
+			hold.Stop()
+		}
+	}()
 	fired := false
 	for {
 		updated := s.timeline.Updated()
@@ -456,15 +464,37 @@ func (s *Session) await(ctx context.Context, timer *time.Timer, step func(fired 
 			return err
 		}
 		fired = false
+		var released <-chan time.Time
+		if d, ok := s.holdLeft(); ok {
+			if hold == nil {
+				hold = time.NewTimer(d)
+			} else {
+				hold.Reset(d)
+			}
+			released = hold.C
+		}
 		select {
 		case <-updated:
 		case <-s.done:
 		case <-tick:
 			fired = true
+		case <-released:
 		case <-ctx.Done():
 			return context.Cause(ctx)
 		}
 	}
+}
+
+// holdLeft returns how long synchronized output holds the screen for,
+// unless the program ends the hold first, and whether it holds it.
+func (s *Session) holdLeft() (time.Duration, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed.Load() {
+		return 0, false
+	}
+	end, ok := s.term.HoldExpires()
+	return max(end-s.timeline.now(), 0), ok
 }
 
 // Wait waits until cond holds for the screen, and returns the screen it
@@ -727,6 +757,8 @@ func (s *Session) WaitPainted(ctx context.Context) error {
 		if s.closed.Load() {
 			return false, ErrClosed
 		}
+		// A hold that times out ends without an event to note the paint.
+		s.painted = s.painted || s.drew && !s.term.Held()
 		if s.painted {
 			return true, nil
 		}

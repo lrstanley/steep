@@ -203,6 +203,9 @@ func (r *replay) apply(ev Event) error {
 			return r.mark(ev)
 		}
 		return nil
+	case Exit:
+		// The program can no longer end a hold, and the session ends it too.
+		r.term.EndHold()
 	default:
 		return nil
 	}
@@ -213,7 +216,8 @@ func (r *replay) apply(ev Event) error {
 }
 
 // animate passes on the Kitty animation frames due before until, each at
-// the time it is due.
+// the time it is due, and the frame a synchronized-output hold shows when
+// it times out before until (see [vt.HoldTimeout]).
 func (r *replay) animate(until time.Duration, inWindow bool) error {
 	if r.frame == nil {
 		return nil
@@ -225,11 +229,17 @@ func (r *replay) animate(until time.Duration, inWindow bool) error {
 		due, ok := r.term.AnimationDue()
 		// The terminal has already ticked at now, so a frame due then or
 		// before is one it showed.
+		animation := ok && due > r.now
+		if end, held := r.term.HoldExpires(); held && (!animation || end < due) {
+			due, ok, animation = end, true, false
+		}
 		if !ok || due >= until || due <= r.now {
 			return nil
 		}
 		r.now = due
-		r.term.Animate()
+		if animation {
+			r.term.Animate()
+		}
 		if err := r.commit(due, inWindow); err != nil {
 			return err
 		}
