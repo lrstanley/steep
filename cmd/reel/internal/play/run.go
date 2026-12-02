@@ -410,9 +410,42 @@ func sleep(ctx context.Context, d time.Duration) error {
 	}
 }
 
-// repeat runs press n times, each followed by a pause of d that ctx ends,
-// unlike [reel.Delay]'s.
+// maxLag is how far behind its pauses a command's input may fall before
+// its [pacer] starts over from where it is, as [reel.Delay]'s does.
+const maxLag = 250 * time.Millisecond
+
+// pacer times the pauses of one command's input by deadline, as
+// [reel.Delay]'s do: each step is due delay after the one before was due,
+// so the time sending takes, and the host's lag waking from a sleep, do not
+// add up over a long Type. A step more than maxLag late is due delay after
+// now instead, rather than sent at once with the others it is behind on.
+// Unlike [reel.Delay]'s, a pause ends with ctx.
+type pacer struct {
+	delay time.Duration
+	next  time.Time
+}
+
+func newPacer(delay time.Duration) *pacer {
+	return &pacer{delay: delay, next: time.Now()}
+}
+
+// pause waits, after a step is sent, until the next one is due, or until
+// ctx is done.
+func (p *pacer) pause(ctx context.Context) error {
+	if p.delay <= 0 {
+		return nil
+	}
+	now := time.Now()
+	p.next = p.next.Add(p.delay)
+	if now.Sub(p.next) > maxLag {
+		p.next = now.Add(p.delay)
+	}
+	return sleep(ctx, p.next.Sub(now))
+}
+
+// repeat runs press n times, each followed by a [pacer]'s pause of d.
 func repeat(ctx context.Context, n int, d time.Duration, press func() error) error {
+	pace := newPacer(d)
 	for range n {
 		if err := context.Cause(ctx); err != nil {
 			return err
@@ -420,7 +453,7 @@ func repeat(ctx context.Context, n int, d time.Duration, press func() error) err
 		if err := press(); err != nil {
 			return err
 		}
-		if err := sleep(ctx, d); err != nil {
+		if err := pace.pause(ctx); err != nil {
 			return err
 		}
 	}
@@ -434,17 +467,18 @@ type typeStep struct {
 
 func (c typeStep) run(ctx context.Context, r *runner) error { return Type(ctx, r.s, c.text, c.delay) }
 
-// Type types text into s, pausing for delay after each key, until ctx is
-// done; unlike [reel.Delay]'s, the pause ends with ctx.
+// Type types text into s, a key every delay (see [pacer]), until ctx is
+// done.
 func Type(ctx context.Context, s *reel.Session, text string, delay time.Duration) error {
 	if delay <= 0 {
 		return s.Type(text)
 	}
+	pace := newPacer(delay)
 	for _, key := range text {
 		if err := s.Type(string(key)); err != nil {
 			return err
 		}
-		if err := sleep(ctx, delay); err != nil {
+		if err := pace.pause(ctx); err != nil {
 			return err
 		}
 	}
@@ -462,8 +496,8 @@ func (c keyStep) run(ctx context.Context, r *runner) error {
 	return Press(ctx, r.s, c.key, c.repeat, c.delay)
 }
 
-// Press presses the key [vt.ParseKey] names n times, pausing for delay
-// after each press, until ctx is done.
+// Press presses the key [vt.ParseKey] names n times, a press every delay
+// (see [pacer]), until ctx is done.
 func Press(ctx context.Context, s *reel.Session, key string, n int, delay time.Duration) error {
 	return repeat(ctx, n, delay, func() error { return s.Key(key) })
 }
