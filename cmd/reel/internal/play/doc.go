@@ -79,6 +79,13 @@
 //     or "Name:" +1 -1. A target off the screen, or not found in time, is
 //     an error. The left button is the default.
 //
+//   - Resize <columns> <rows> (reel): resizes the terminal, and the shell's
+//     pseudo-terminal, which gets a SIGWINCH (see [reel.Session.Resize]).
+//     Each Screenshot is the size of the terminal then. A GIF or video has
+//     one size for all its frames: a video's first frame's, and a GIF's
+//     last's, with frames of another size drawn at the top left, cropped
+//     or padded. The size is held to the cells of [reel.Limits].
+//
 //   - Sleep <time>: waits.
 //
 //   - Wait[+Line|+Screen][@<timeout>] [/<regexp>/|<string>]: waits until

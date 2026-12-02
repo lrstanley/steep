@@ -89,6 +89,23 @@ A target off the screen fails the run, and so does text that doesn't show up in 
 
 A recording doesn't show the mouse unless you ask. `Set MouseOverlay true` in the tape, or `reel run --mouse demo.tape`, draws the pointer, clicks, and drags (see [effects](/cli/effects#the-mouse)).
 
+## Resizing
+
+`Resize COLUMNS ROWS` resizes the terminal, as dragging the window would, and the program gets a `SIGWINCH`. Wait for it to redraw before going on:
+
+```tape
+Set Columns 80
+Set Rows 24
+Type "teashop" Enter
+Wait+Screen "Sencha"
+Resize 48 16
+Wait+Screen "Sencha"
+Screenshot narrow.png
+Resize 80 24
+```
+
+Each `Screenshot` is the size of the terminal when it's taken. A GIF or video has one size for all its frames, though: a video takes its first frame's, and a GIF its last's. Frames of another size are drawn at the top left, and cropped or padded. To keep every frame whole, resize no larger than the size the tape starts at, and back to it before the end. The size is held to [`--max-cells`](/cli/tapes#tapes-you-didnt-write), as the starting one is.
+
 ## Marks
 
 `Mark` names a moment, for [effects](/cli/effects) and for cutting later. Quote a label that has a `:` in it:
@@ -178,6 +195,7 @@ reel adds these:
 | `Callout "REGION[;OPTIONS]" "TEXT"` | Shows a [callout](/cli/effects#captions), pointing at the region, from here |
 | `EndCaption`, `EndCallout` | Ends the caption or callout that shows |
 | `Click`, `Hover`, `Drag`, `Wheel` | Uses the mouse on a cell or on text. See [Mouse](/cli/tapes#mouse). |
+| `Resize COLUMNS ROWS` | Resizes the terminal. See [Resizing](/cli/tapes#resizing). |
 | `Snapshot NAME` | Compares the screen with `testdata/<tape>/NAME.snap`, in `reel test` only |
 
 ### Settings
@@ -231,6 +249,7 @@ And some are treated differently, each with a warning:
 | `Caption`, `Callout`, `Set CaptionPause` | [Captions and callouts](/cli/effects#captions) for whoever watches |
 | `Mark LABEL` | A mark, for `between=`, `--pause-at`, `--hide`, or `?marks=` |
 | `Home` | The Home key |
+| `Resize COLUMNS ROWS` | A [resize](/cli/tapes#resizing) of the terminal, for showing how a program redraws |
 | `Click`, `Hover`, `Drag`, `Wheel` | The [mouse](/cli/tapes#mouse), at a cell or at text on the screen |
 | `Wait "text"` | `Wait` for a string as is, as well as a `/regexp/` |
 | `Highlight "SPEC"`, `Zoom "SPEC"`, `Redact "SPEC"` | [Effects](/cli/effects), as their flags take them |

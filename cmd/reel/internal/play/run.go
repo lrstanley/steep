@@ -539,6 +539,11 @@ func TrimScreen(text string) string {
 	return strings.TrimRight(trimLines(text), "\n")
 }
 
+// resizeStep resizes the terminal.
+type resizeStep struct{ cols, rows int }
+
+func (c resizeStep) run(_ context.Context, r *runner) error { return r.s.Resize(c.cols, c.rows) }
+
 type markStep struct{ label string }
 
 func (c markStep) run(_ context.Context, r *runner) error { return r.s.Mark(c.label) }

@@ -314,7 +314,7 @@ var keyNames = map[string]string{
 }
 
 // builtins are the commands of a tape: VHS's, and reel's Mark, Home,
-// Highlight, Zoom, Redact, captions and callouts, and the mouse's.
+// Resize, Highlight, Zoom, Redact, captions and callouts, and the mouse's.
 func builtins() map[string]command {
 	cmds := map[string]command{
 		"Output":     {setup: true, compile: (*compiler).output},
@@ -334,6 +334,7 @@ func builtins() map[string]command {
 		"Wait":       {mods: true, at: true, compile: (*compiler).wait},
 		"Screenshot": {compile: (*compiler).screenshot},
 		"Copy":       {compile: (*compiler).copyText},
+		"Resize":     {compile: (*compiler).resize},
 		"Paste":      {compile: (*compiler).paste},
 		"Mark":       {compile: (*compiler).mark},
 		"Highlight":  {setup: true, compile: (*compiler).effect},
@@ -442,6 +443,20 @@ func (c *compiler) copyText(cmd syntax.Command) error {
 
 func (c *compiler) paste(cmd syntax.Command) error {
 	c.add(cmd.Name.Pos, pasteStep{})
+	return nil
+}
+
+// resize compiles Resize <columns> <rows>, which resizes the terminal and
+// the shell's pseudo-terminal, as [reel.Session.Resize] does.
+func (c *compiler) resize(cmd syntax.Command) error {
+	var cols, rows int
+	if err := c.intArg(cmd.Name, 1, &cols); err != nil {
+		return err
+	}
+	if err := c.intArg(cmd.Name, 1, &rows); err != nil {
+		return err
+	}
+	c.add(cmd.Name.Pos, resizeStep{cols: cols, rows: rows})
 	return nil
 }
 

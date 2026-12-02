@@ -16,9 +16,10 @@ import (
 
 // Check checks what [Tape.Run] checks before it starts the target, without
 // running or writing anything: the settings as they render, the outputs,
-// and the terminal's size against the limits of [WithProfile]. A tape with
-// no outputs is not an error, as it may be run with outputs of its own or
-// as a test. Its options are those of Run.
+// and the terminal's size, at the start and after each Resize, against the
+// limits of [WithProfile]. A tape with no outputs is not an error, as it
+// may be run with outputs of its own or as a test. Its options are those
+// of Run.
 //
 // It returns the warnings Run would give, each a [*syntax.Error] at its
 // command, or at no position (a zero [syntax.Pos]) for those of the
@@ -51,7 +52,15 @@ func (t *Tape) Check(opts ...RunOption) (warnings []*syntax.Error, err error) {
 	if err != nil {
 		return warnings, err
 	}
-	return warnings, checkCells(pl.profile.Limits, pl.cols, pl.rows)
+	errs := []error{checkCells(pl.profile.Limits, pl.cols, pl.rows)}
+	for _, l := range t.steps {
+		if r, ok := l.step.(resizeStep); ok {
+			if cellsErr := checkCells(pl.profile.Limits, r.cols, r.rows); cellsErr != nil {
+				errs = append(errs, &syntax.Error{Pos: l.pos, Err: cellsErr})
+			}
+		}
+	}
+	return warnings, errors.Join(errs...)
 }
 
 // checkCells returns a [*reel.LimitError] when a cols by rows terminal is

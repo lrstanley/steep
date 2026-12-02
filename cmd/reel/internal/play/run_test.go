@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"image/color"
 	"image/gif"
 	"os"
@@ -192,6 +193,38 @@ Wait
 	}
 	if !strings.Contains(string(snap), "> HI") {
 		t.Errorf("snap:\n%s", snap)
+	}
+}
+
+// TestRunResize checks that Resize resizes the terminal as the tape runs,
+// with a Resize event in the timeline, and fails over the cells limit at
+// its position.
+func TestRunResize(t *testing.T) {
+	res, _, err := runTape(t, `
+Set Columns 20
+Set Rows 3
+Type "hi"
+Resize 30 4
+Type "there"
+`, WithProgram(echo), WithoutRecording())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sizes []string
+	for ev := range res.Timeline.Events() {
+		if r, ok := ev.(reel.Resize); ok {
+			sizes = append(sizes, fmt.Sprintf("%dx%d", r.Cols, r.Rows))
+		}
+	}
+	if !slices.Equal(sizes, []string{"30x4"}) {
+		t.Errorf("resizes = %q, want 30x4", sizes)
+	}
+
+	_, _, err = runTape(t, "Set Columns 20\nSet Rows 3\nResize 100 100\n", WithProgram(echo), WithoutRecording(),
+		WithProfile(reel.Profile{Limits: reel.Limits{Cells: 1000}}))
+	var le *reel.LimitError
+	if !errors.As(err, &le) || !strings.Contains(err.Error(), "3:1:") {
+		t.Errorf("err = %v, want a cells limit error at 3:1", err)
 	}
 }
 

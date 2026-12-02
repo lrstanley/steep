@@ -33,6 +33,11 @@ func TestCheck(t *testing.T) {
 		},
 		{name: "no room", src: "Set Width 10\nSet Height 10", err: "has no room for text"},
 		{name: "cells", src: "Set Columns 100\nSet Rows 10", opts: []RunOption{WithProfile(reel.Profile{Limits: reel.Limits{Cells: 999}})}, err: "cells"},
+		{
+			name: "resize", src: "Set Columns 10\nSet Rows 10\nType \"hi\"\nResize 20 10\nResize 100 2",
+			opts: []RunOption{WithProfile(reel.Profile{Limits: reel.Limits{Cells: 199}})},
+			err:  "4:1: reel: a terminal of 200 cells is over the limit of 199\ntape: 5:1:",
+		},
 		{name: "host", src: "Env A b", opts: []RunOption{WithProgram(echo)}, err: "1:1: Env needs a shell"},
 	}
 	for _, tt := range tests {
