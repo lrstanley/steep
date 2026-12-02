@@ -27,6 +27,8 @@ type TestCmd struct {
 	Paths     []string `arg:"" type:"path" placeholder:"TAPE|DIR" help:"Tapes to run, and directories of *.tape files."`
 	Update    bool     `name:"update" short:"u" help:"Write each Snapshot's screen to its golden file, instead of comparing them."`
 	Artifacts string   `name:"artifacts" type:"path" placeholder:"DIR" help:"Write a .cast and .gif of each failed tape here."`
+	Summary   string   `name:"summary" type:"path" placeholder:"FILE" help:"Append a Markdown report of the tapes to FILE, such as \"$$GITHUB_STEP_SUMMARY\"."`
+	JUnit     string   `name:"junit" type:"path" placeholder:"FILE" help:"Write a JUnit XML report of the tapes to FILE."`
 }
 
 // Run runs each tape. A tape fails at the first command that does: a Wait
@@ -41,6 +43,7 @@ func (c *TestCmd) Run(ctx context.Context) error {
 		return errors.New("no tapes")
 	}
 	failed := 0
+	results := make([]tapeResult, 0, len(paths))
 	for _, path := range paths {
 		start := time.Now()
 		runErr := c.run(ctx, path)
@@ -48,6 +51,7 @@ func (c *TestCmd) Run(ctx context.Context) error {
 			return ctx.Err()
 		}
 		took := time.Since(start).Round(10 * time.Millisecond)
+		results = append(results, tapeResult{path: path, took: took, err: runErr})
 		if runErr == nil {
 			fmt.Fprintf(os.Stdout, "ok    %s\t%v\n", path, took)
 			continue
@@ -56,8 +60,24 @@ func (c *TestCmd) Run(ctx context.Context) error {
 		fmt.Fprintf(os.Stdout, "FAIL  %s\t%v\n      %s\n", path, took, strings.ReplaceAll(runErr.Error(), "\n", "\n      "))
 	}
 	fmt.Fprintf(os.Stdout, "%d passed, %d failed\n", len(paths)-failed, failed)
+	if reportErr := c.writeReports(results); reportErr != nil {
+		return reportErr
+	}
 	if failed > 0 {
 		return &exitError{code: exitWaitTimeout, err: errors.New("")}
+	}
+	return nil
+}
+
+// writeReports writes the reports of results that the flags ask for.
+func (c *TestCmd) writeReports(results []tapeResult) error {
+	if c.Summary != "" {
+		if err := writeSummary(c.Summary, results); err != nil {
+			return err
+		}
+	}
+	if c.JUnit != "" {
+		return writeJUnit(c.JUnit, results)
 	}
 	return nil
 }

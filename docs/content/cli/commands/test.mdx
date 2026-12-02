@@ -13,6 +13,8 @@ Runs tapes, and directories of `*.tape` files, without writing their outputs. A 
 | --- | --- |
 | `--update`, `-u` | Writes each `Snapshot`'s screen to its golden file, instead of comparing them |
 | `--artifacts DIR` | Writes a `.cast` and a `.gif` of each failed tape here |
+| `--summary FILE` | Appends a Markdown report of the tapes to `FILE`, such as `"$GITHUB_STEP_SUMMARY"` |
+| `--junit FILE` | Writes a JUnit XML report of the tapes to `FILE` |
 | `--deny`, `--skip` | As for [`reel run`](/cli/commands/run) |
 
 <include cwd lang="console">fixtures/cli-test.output</include>

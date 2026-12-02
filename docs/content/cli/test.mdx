@@ -71,8 +71,14 @@ reel test tests/ --artifacts out/
 
 Open the `.cast` in the [inspector](https://inspector.getsteep.dev/) to step through what happened.
 
+## Reports
+
+`--summary FILE` appends a Markdown report to `FILE`: a table of the tapes, whether each passed and how long it took, and for each failure the tape's file and line, the command there, and the error, with the rest of it, such as the screen or a snapshot's diff, folded away below. It appends, rather than replacing the file, so it can be GitHub's [job summary](https://docs.github.com/en/actions/using-workflows/workflow-commands-for-github-actions#adding-a-job-summary), which every step adds to. Nothing is written there unless you ask.
+
+`--junit FILE` writes a JUnit XML report, with a test case for each tape, which GitLab, Jenkins, CircleCI, and most other CI systems show with their test results.
+
 ```yaml title=".github/workflows/test.yml"
-- run: reel test tests/ --artifacts out/
+- run: reel test tests/ --artifacts out/ --summary "$GITHUB_STEP_SUMMARY"
 - uses: actions/upload-artifact@v7
   if: failure()
   with:
