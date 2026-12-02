@@ -68,8 +68,13 @@ var shells = map[string]shell{
 		`Set-PSReadLineOption -HistorySaveStyle SaveNothing; Function prompt { Write-Host -ForegroundColor Blue -NoNewLine '>'; return ' ' }`,
 	}},
 	"cmd": {args: []string{"cmd.exe", "/k", "prompt=^> "}},
+	// nu draws a prompt indicator after the prompt, "> " by default, so
+	// reel's turns it off, and skips the user's config and history as the
+	// other shells do.
 	"nu": {args: []string{
-		"nu", "--execute", "$env.PROMPT_COMMAND = {'\x1b[;38;2;91;86;224m>\x1b[m '}; $env.PROMPT_COMMAND_RIGHT = {''}",
+		"nu", "--no-config-file", "--no-history", "--execute",
+		"$env.PROMPT_COMMAND = {'\x1b[;38;2;91;86;224m>\x1b[m '}; $env.PROMPT_COMMAND_RIGHT = {''}; " +
+			"$env.PROMPT_INDICATOR = ''; $env.PROMPT_INDICATOR_VI_INSERT = ''; $env.PROMPT_INDICATOR_VI_NORMAL = ''",
 	}},
 	"osh": {
 		args: []string{"osh", "--norc"},
