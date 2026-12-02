@@ -277,6 +277,24 @@ func TestSessionExited(t *testing.T) {
 	}
 }
 
+// TestSessionWorkDir checks that a program started in a directory, with an
+// environment of its own, has that directory as PWD.
+func TestSessionWorkDir(t *testing.T) {
+	work, err := os.MkdirTemp("", "wd") //nolint:usetesting // Short, to fit the screen.
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(work) })
+	dir, done := serve(t, time.Minute, func(c *Config) {
+		c.Command, c.WorkDir = []string{"printenv", "PWD"}, work
+	})
+	call(t, dir, Request{Op: OpWait, Wait: &Wait{Text: work, Timeout: 5 * time.Second}})
+	call(t, dir, Request{Op: OpStop})
+	if err = <-done; err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestServeRejects(t *testing.T) {
 	dir, _ := serve(t, time.Minute)
 	err := Serve(context.Background(), Config{Dir: dir, Name: "sh", Cols: 10, Rows: 2, Command: []string{"sh"}})

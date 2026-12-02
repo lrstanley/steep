@@ -8,7 +8,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"os/exec"
 	"sync"
 	"sync/atomic"
@@ -68,7 +67,7 @@ func Exec(ctx context.Context, s *Session, cmd *exec.Cmd) (*Process, error) {
 	}
 	env := cmd.Env
 	if env == nil {
-		env = Environ()
+		env = Environ(cmd.Dir)
 	}
 	cmd.Env = pty.Env(env)
 	pt, err := s.startProcess(cmd)
@@ -93,14 +92,18 @@ func Exec(ctx context.Context, s *Session, cmd *exec.Cmd) (*Process, error) {
 func (p *Process) Canonical() (canonical, ok bool) { return p.pt.Canonical() }
 
 // Environ returns the host's environment as [Exec] gives it to a command
-// whose Env is nil, for a terminal that is reel's rather than the host's:
+// in directory dir ("" for the current one) whose Env is nil, for a
+// terminal that is reel's rather than the host's:
 // without the variables that describe the host's terminal or override the
 // color support a program finds (such as TERM, COLORTERM, TERM_PROGRAM,
 // TMUX, COLUMNS, NO_COLOR, and FORCE_COLOR), and on Unix, with a UTF-8
 // character type (LC_CTYPE, or LC_ALL when set) when its locale has none,
-// since the terminal decodes UTF-8. Add to it to set a command's
-// environment, so the command still runs as it would with a nil Env.
-func Environ() []string { return pty.Host(os.Environ()) }
+// since the terminal decodes UTF-8, and with PWD set to dir, as
+// [exec.Cmd.Environ] sets it. Pass a command's Dir and add its own
+// variables to the result, so it still runs as it would with a nil Env.
+func Environ(dir string) []string {
+	return pty.Host((&exec.Cmd{Dir: dir}).Environ())
+}
 
 // Wait waits for the process to exit and its output to reach the session,
 // and returns its exit status. An [Exit] event is appended after the output

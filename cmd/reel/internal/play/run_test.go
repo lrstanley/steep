@@ -229,7 +229,7 @@ func TestWaitShell(t *testing.T) {
 			}
 			defer s.Close()
 			cmd := exec.CommandContext(t.Context(), tc.args[0], tc.args[1:]...)
-			cmd.Env = append(reel.Environ(), "PS1=> ")
+			cmd.Env = append(reel.Environ(""), "PS1=> ")
 			since := s.Terminal().OutputSeq()
 			start := time.Now()
 			p, err := reel.Exec(t.Context(), s, cmd)

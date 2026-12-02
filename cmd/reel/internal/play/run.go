@@ -207,7 +207,7 @@ func (t *Tape) start(ctx context.Context, s *reel.Session, st settings, program 
 	if program == nil {
 		sh := shells[st.shell]
 		cmd := exec.CommandContext(ctx, sh.args[0], sh.args[1:]...) //nolint:gosec // A tape runs what it says.
-		cmd.Env = slices.Concat(reel.Environ(), sh.env, t.env)
+		cmd.Env = slices.Concat(reel.Environ(""), sh.env, t.env)
 		since := s.Terminal().OutputSeq()
 		p, err := reel.Exec(ctx, s, cmd)
 		if err != nil {

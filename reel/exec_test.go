@@ -195,6 +195,20 @@ func TestExecEnv(t *testing.T) {
 	}
 }
 
+// TestExecDir checks that a command with a Dir and a nil Env gets that
+// directory as PWD, as [exec.Cmd] gives it.
+func TestExecDir(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	s := openTest(t, 80, 2)
+	cmd := exec.Command("printenv", "PWD")
+	cmd.Dir = dir
+	wait(t, execTest(t.Context(), t, s, cmd), 0)
+	if got := strings.TrimSpace(s.Terminal().Text()); got != dir {
+		t.Fatalf("PWD = %q, want %q", got, dir)
+	}
+}
+
 // TestExecCanonical checks that Canonical follows the line discipline: on
 // from the start, off once the program reads keys one at a time, and
 // unknown once it has exited.

@@ -195,10 +195,10 @@ func Serve(ctx context.Context, cfg Config) (err error) {
 	defer s.Close()
 	defaultFg, defaultBg := s.Terminal().Foreground(), s.Terminal().Background()
 	cmd := exec.CommandContext(ctx, cfg.Command[0], cfg.Command[1:]...) //nolint:gosec // Running it is the point.
-	if cfg.Env != nil {
-		cmd.Env = append(reel.Environ(), cfg.Env...)
-	}
 	cmd.Dir = cfg.WorkDir
+	if cfg.Env != nil {
+		cmd.Env = append(reel.Environ(cmd.Dir), cfg.Env...)
+	}
 	p, err := reel.Exec(ctx, s, cmd)
 	if err != nil {
 		return err

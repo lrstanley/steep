@@ -78,7 +78,7 @@ func (h *Harness) ExitStatus(opts ...Option) int {
 // Env is nil, as reel.Exec would use it.
 func (o options) applyExecEnv(cmd *exec.Cmd) {
 	if cmd.Env == nil && (o.envVars != nil || o.color != 0) {
-		cmd.Env = reel.Environ()
+		cmd.Env = reel.Environ(cmd.Dir)
 	}
 	if o.envVars != nil {
 		cmd.Env = append(cmd.Env, o.envVars...)
