@@ -34,6 +34,7 @@ var (
 type Flags struct {
 	Run     RunCmd     `cmd:"" guide:"/cli/tapes" help:"Run VHS tapes and write their outputs."`
 	Test    TestCmd    `cmd:"" guide:"/cli/test" help:"Run tapes as tests: a failed Wait or Snapshot fails the tape."`
+	Check   CheckCmd   `cmd:"" guide:"/cli/test" help:"Check tapes for errors without running them."`
 	Rec     RecCmd     `cmd:"" guide:"/cli/record" help:"Record a command, or your shell, in this terminal."`
 	Session SessionCmd `cmd:"" guide:"/cli/sessions" aliases:"s" help:"Drive a program in a detached, recorded terminal, one command at a time."`
 	Export  ExportCmd  `cmd:"" guide:"/cli/edit-recordings" help:"Render an asciicast file through reel's renderer and effects."`

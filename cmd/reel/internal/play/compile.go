@@ -58,7 +58,9 @@ type Tape struct {
 	// Hide and Show, and its end (see [effects.HideBetween]).
 	hide                         *syntax.Pos
 	leadingHide, spans, hideRest bool
-	warnings                     []string
+	// warnings are about settings reel ignores or only approximates, at
+	// their commands.
+	warnings []*syntax.Error
 }
 
 // located is a step and the position of its command.
@@ -226,7 +228,7 @@ func at(pos syntax.Pos, err error) error {
 }
 
 func (c *compiler) warnf(pos syntax.Pos, format string, args ...any) {
-	c.tape.warnings = append(c.tape.warnings, pos.String()+": "+fmt.Sprintf(format, args...))
+	c.tape.warnings = append(c.tape.warnings, &syntax.Error{Pos: pos, Err: fmt.Errorf(format, args...)})
 }
 
 // take reads the next argument of the command.

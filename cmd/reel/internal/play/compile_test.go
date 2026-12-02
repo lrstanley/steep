@@ -477,7 +477,7 @@ Set FontSize 40
 			t.Errorf("Set CaptionPause %s = %v, want %q", src, got, want)
 		}
 	}
-	warnings := strings.Join(tp.warnings, "\n")
+	warnings := fmt.Sprint(tp.warnings)
 	for _, want := range []string{
 		"19:5: WindowBar Rings is drawn as Colorful",
 		"20:5: WindowBarSize is ignored",

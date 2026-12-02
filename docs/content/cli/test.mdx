@@ -50,6 +50,17 @@ Open the `.cast` in the [inspector](https://inspector.getsteep.dev/) to step thr
     path: out
 ```
 
+## Check tapes
+
+`reel check` parses and compiles tapes without running them, so it's quick, and it needs no shell or program. It prints every error, each starting with `file:line:col:` for an editor or CI to jump to, and fails if any tape has one:
+
+```console
+reel check tests/ demos/
+reel check tests/ --strict
+```
+
+`--strict` fails on warnings too, such as a `Set` that is ignored. Tapes for `reel test` pass as they are, `Snapshot` and all. See [`reel check`](/cli/commands/check).
+
 ## When to use steep instead
 
 `reel test` is good for testing a program as a black box, in any language. [steep](/steep) is for Go programs, when you want snapshots, recordings, or assertions beyond what a tape can say. A steep exec harness can do what a tape does, with Go's control flow.

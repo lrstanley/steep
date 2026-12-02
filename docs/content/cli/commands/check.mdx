@@ -1,0 +1,27 @@
+---
+title: reel check
+description: Check tapes for errors without running them.
+---
+
+```console
+reel check [flags] <paths> ...
+```
+
+Parses and compiles tapes, and directories of `*.tape` files, without starting a shell or writing anything. It prints every error and warning of every tape, each starting with `file:line:col:`, and fails with exit code [1](/cli/configuration#exit-codes) if any tape has errors.
+
+| Flag | Is |
+| --- | --- |
+| `--strict` | Also fails on warnings, such as a `Set` after the first command, which is ignored, or a `Require` program that isn't installed |
+| `--deny`, `--skip` | As for [`reel run`](/cli/commands/run) |
+| `--max-cells` | Checks the terminal's size against this [limit](/cli/tapes#tapes-you-didnt-write), as `reel run` would |
+
+It reads `Source` tapes and checks `Require` programs, but writes no `Output` or `Screenshot`. A tape without an `Output` passes, as it may be a test, or be run with `-o`. Tapes may use the commands of [`reel test`](/cli/commands/test), such as `Snapshot`.
+
+```console
+$ reel check demos/
+demos/install.tape:4:1: error: unexpected "Typ" after Set
+demos/install.tape:9:5: warning: Set Width after the first command is ignored, as in VHS; move it to the top
+error: 1 of 3 tapes failed the check
+```
+
+See [Check tapes](/cli/test#check-tapes).

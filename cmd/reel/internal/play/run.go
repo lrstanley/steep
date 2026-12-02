@@ -104,7 +104,10 @@ func (t *Tape) Run(ctx context.Context, opts ...RunOption) (*Result, error) {
 			opt(&cfg)
 		}
 	}
-	res := &Result{Warnings: slices.Clone(t.warnings)}
+	res := &Result{}
+	for _, w := range t.warnings {
+		res.Warnings = append(res.Warnings, w.Pos.String()+": "+w.Err.Error())
+	}
 	if cfg.program != nil && t.host.Text != "" {
 		return res, &syntax.Error{Pos: t.host.Pos, Err: fmt.Errorf("%s needs a shell, and the target is a program", t.host.Text)}
 	}

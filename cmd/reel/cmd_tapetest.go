@@ -62,10 +62,7 @@ func (c *TestCmd) Run(ctx context.Context) error {
 }
 
 func (c *TestCmd) run(ctx context.Context, path string) error {
-	golden := filepath.Join(filepath.Dir(path), "testdata", strings.TrimSuffix(filepath.Base(path), filepath.Ext(path)))
-	tp, err := c.compile(path, play.WithCommand("Snapshot", func(cmd tape.Command) (play.Step, error) {
-		return snapshot(cmd, golden, c.Update)
-	}))
+	tp, err := c.compile(path, testCommands(path, c.Update)...)
 	if err != nil {
 		return err
 	}
@@ -97,6 +94,19 @@ func (c *TestCmd) writeArtifacts(ctx context.Context, path string, res *play.Res
 	}
 	fmt.Fprintf(os.Stderr, "%s: wrote %s.cast and %s.gif\n", path, base, base)
 	return nil
+}
+
+// testCommands are the commands only a tape run by reel test has, such as
+// Snapshot, for the tape at path, which with update writes its golden files
+// rather than comparing them. reel check compiles tapes with them too, so
+// add any new test command here.
+func testCommands(path string, update bool) []play.CompileOption {
+	golden := filepath.Join(filepath.Dir(path), "testdata", strings.TrimSuffix(filepath.Base(path), filepath.Ext(path)))
+	return []play.CompileOption{
+		play.WithCommand("Snapshot", func(cmd tape.Command) (play.Step, error) {
+			return snapshot(cmd, golden, update)
+		}),
+	}
 }
 
 // snapshot compiles Snapshot <name>, which compares the screen, each line
