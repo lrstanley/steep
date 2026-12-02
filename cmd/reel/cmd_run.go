@@ -92,46 +92,14 @@ func (c *RunCmd) run(ctx context.Context, path string) error {
 	if err != nil {
 		return err
 	}
-	vars, err := res.Timeline.PathVars(res.Profile.Vars)
+	paths, err := res.Profile.Paths(res.Timeline)
 	if err != nil {
 		return err
 	}
-	for _, f := range res.Profile.Outputs {
-		for _, p := range writtenPaths(f, vars) {
-			fmt.Fprintf(os.Stderr, "%s: wrote %s\n", path, p)
-		}
+	for _, p := range paths {
+		fmt.Fprintf(os.Stderr, "%s: wrote %s\n", path, p)
 	}
 	return nil
-}
-
-// writtenPaths are the files output f was written to: one per mark for an
-// output of marks, such as a tape's Screenshots, with each label written as
-// reel writes it for {mark}. An output with MarkMatch keeps its {mark}, as
-// which marks it matched is not known here.
-func writtenPaths(f reel.File, vars map[string]string) []string {
-	if len(f.Marks) == 0 || len(f.MarkMatch) > 0 {
-		if p, err := reel.ExpandPath(f.Path, vars); err == nil {
-			return []string{p}
-		}
-		return []string{f.Path}
-	}
-	paths := make([]string, 0, len(f.Marks))
-	markVars := maps.Clone(vars)
-	for _, label := range f.Marks {
-		// As reel replaces the characters Windows doesn't allow in a name.
-		markVars["mark"] = strings.Map(func(r rune) rune {
-			if r < ' ' || strings.ContainsRune(`<>:"|?*`, r) {
-				return '-'
-			}
-			return r
-		}, label)
-		p, err := reel.ExpandPath(f.Path, markVars)
-		if err != nil {
-			p = f.Path
-		}
-		paths = append(paths, p)
-	}
-	return paths
 }
 
 // tapeVars returns vars with {tape}, the tape's file name without its

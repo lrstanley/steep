@@ -283,3 +283,19 @@ func TestMarkFileName(t *testing.T) {
 		}
 	}
 }
+
+func TestProfilePaths(t *testing.T) {
+	t.Parallel()
+	tl := buildTimeline(Header{Cols: 4, Rows: 1}, outAt(0, "a"), Mark{event: at(100), Label: "input:1"}, Mark{event: at(200), Label: "step:2"})
+	p := Profile{Vars: map[string]string{"tape": "demo"}, Outputs: []File{
+		{Path: "{tape}.gif"},
+		{Path: "shots/{mark}.png", Marks: []string{"gone", "input:1"}},
+		{Path: "{mark}.snap", MarkMatch: []string{"step:*"}},
+		{Path: "{tape}.cast"},
+	}}
+	got, err := p.Paths(tl)
+	want := []string{"demo.cast", "demo.gif", "shots/input-1.png", "step-2.snap"}
+	if err != nil || !slices.Equal(got, want) {
+		t.Fatalf("Paths = %q, %v; want %q", got, err, want)
+	}
+}

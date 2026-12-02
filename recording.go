@@ -473,8 +473,8 @@ func (h *Harness) exportRecording(tl *reel.Timeline) {
 	}
 }
 
-// writeRecording writes the outputs of tl, and returns their paths, with
-// {mark} left in those of stills.
+// writeRecording writes the outputs of tl, and returns the paths it writes
+// (see [reel.Profile.Paths]).
 func (h *Harness) writeRecording(tl *reel.Timeline, failed, panicked bool) ([]string, error) {
 	h.tb.Helper()
 	status := statusPassed
@@ -518,28 +518,12 @@ func (h *Harness) writeRecording(tl *reel.Timeline, failed, panicked bool) ([]st
 		return nil, nil
 	}
 	p.Outputs = outputs
-	// The test's context is canceled by the time cleanups run.
-	return expandedOutputs(tl, p), reel.Export(context.Background(), tl, p)
-}
-
-// expandedOutputs returns the paths of p's outputs as [reel.Export] expands
-// them for tl, with {mark} left in. A path that does not expand is returned
-// as it is, as Export fails on it.
-func expandedOutputs(tl *reel.Timeline, p reel.Profile) []string {
-	vars, err := tl.PathVars(p.Vars)
+	paths, err := p.Paths(tl)
 	if err != nil {
-		vars = map[string]string{}
+		return nil, err
 	}
-	vars[strings.Trim(markVar, "{}")] = markVar
-	paths := make([]string, len(p.Outputs))
-	for i, f := range p.Outputs {
-		path, perr := reel.ExpandPath(f.Path, vars)
-		if perr != nil {
-			path = f.Path
-		}
-		paths[i] = path
-	}
-	return paths
+	// The test's context is canceled by the time cleanups run.
+	return paths, reel.Export(context.Background(), tl, p)
 }
 
 // artifactsKept reports whether "go test -artifacts" keeps

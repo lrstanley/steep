@@ -311,9 +311,8 @@ func (l *logTB) logged() []string {
 	return slices.Clone(l.logs)
 }
 
-// TestExportLogs checks that an export logs the paths it wrote, with
-// {mark} left in those of stills, and warns when they go to an artifact
-// directory "go test" removes.
+// TestExportLogs checks that an export logs the paths it wrote, one per
+// still, and warns when they go to an artifact directory "go test" removes.
 func TestExportLogs(t *testing.T) {
 	t.Parallel()
 	t.Run("paths", func(t *testing.T) {
@@ -329,7 +328,7 @@ func TestExportLogs(t *testing.T) {
 		h.Close()
 		want := []string{
 			"steep: export: wrote " + filepath.Join(dir, "out.cast"),
-			"steep: export: wrote " + filepath.Join(dir, "TestExportLogs_paths_passed_{mark}.snap"),
+			"steep: export: wrote " + filepath.Join(dir, "TestExportLogs_paths_passed_ready-1.snap"),
 		}
 		var got []string
 		for _, msg := range ltb.logged() {

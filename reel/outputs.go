@@ -85,6 +85,39 @@ func (f *fileOutput) errNoMark() error {
 	return fmt.Errorf("%w for %s", &NoMarkError{Label: f.mark}, f.path)
 }
 
+// Paths returns the files [Export] writes p's outputs to from tl, the
+// .cast files first: each output's path expanded with tl's
+// [Timeline.PathVars], and for an output of stills, one per mark it takes
+// that is in tl's window, with the mark's label as {mark} names it. A mark
+// it takes that is not is left out, as Export writes no still for it (see
+// [MissingMarks]).
+func (p Profile) Paths(tl *Timeline) ([]string, error) {
+	vars, err := tl.PathVars(p.Vars)
+	if err != nil {
+		return nil, err
+	}
+	o, err := planOutputs(p, vars, tl)
+	if err != nil {
+		return nil, err
+	}
+	paths := make([]string, 0, len(o.casts)+len(o.files))
+	for _, c := range o.casts {
+		paths = append(paths, c.path)
+	}
+	marks := map[string]bool{}
+	for ev := range tl.EventsFrom(max(tl.from, 0)) {
+		if m, ok := ev.(Mark); ok {
+			marks[m.Label] = true
+		}
+	}
+	for _, f := range o.files {
+		if !f.still || marks[f.mark] {
+			paths = append(paths, f.path)
+		}
+	}
+	return paths, nil
+}
+
 // planOutputs expands the paths of p's outputs with vars. tl is the
 // timeline [File.MarkMatch] patterns match the marks of, or nil for a
 // recording of a timeline still growing, which cannot have them.
