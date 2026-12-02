@@ -296,7 +296,7 @@ Some replies are recorded with no `Request`:
 - A reply to a command that isn't a query: a Kitty graphics command other than `a=q`, a Glyph Protocol register (`glyph`, with `param` set to `r`), or an OSC 5522 write.
 - The size report after `CSI ? 2048 h`, as `in_band_resize`.
 
-Programs run with `reel.Exec` get `TERM=xterm-ghostty` when that terminfo entry is installed, and `xterm-256color` otherwise, with `COLORTERM=truecolor`.
+Programs run with `reel.Exec` get `TERM=xterm-256color` and `COLORTERM=truecolor` unless their environment sets them, on every host. That terminfo entry is installed everywhere, unlike the emulator's own `xterm-ghostty`, and a program finds what the terminal does beyond it with the queries above. A command whose `Env` is nil gets `reel.Environ()`: the host's environment without the variables that describe the host's terminal or override color support, such as `TERM_PROGRAM`, `TMUX`, `COLUMNS`, `NO_COLOR`, and `FORCE_COLOR`, and with a UTF-8 `LC_CTYPE` when its locale has none. Start from `reel.Environ()` to add variables of your own.
 
 ## Input sent to the program
 

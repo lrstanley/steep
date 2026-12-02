@@ -17,8 +17,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"getsteep.dev/steep/reel/internal/pty"
 )
 
 // bash returns a command running script with bash, skipping the test when
@@ -173,19 +171,15 @@ func TestExecEmptyPrompt(t *testing.T) {
 
 func TestExecEnv(t *testing.T) {
 	t.Parallel()
-	const script = `printf '%s|%s' "$TERM" "$COLORTERM"`
-	term := "xterm-256color"
-	if slices.Contains(pty.Env(os.Environ(), true, castTermType), "TERM="+castTermType) {
-		term = castTermType
-	}
+	const script = `printf '%s|%s|%s' "$TERM" "$COLORTERM" "${NO_COLOR-unset}"`
 	tests := []struct {
 		name string
 		env  []string
 		want string
 	}{
-		{"inherited", nil, term + "|truecolor"},
-		{"set", []string{"TERM=dumb", "COLORTERM=24bit"}, "dumb|24bit"},
-		{"without", []string{"PATH=" + os.Getenv("PATH")}, term + "|truecolor"},
+		{"inherited", nil, "xterm-256color|truecolor|unset"},
+		{"set", []string{"TERM=dumb", "COLORTERM=24bit", "NO_COLOR=1"}, "dumb|24bit|1"},
+		{"without", []string{"PATH=" + os.Getenv("PATH")}, "xterm-256color|truecolor|unset"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -195,7 +189,7 @@ func TestExecEnv(t *testing.T) {
 			cmd.Env = tt.env
 			wait(t, execTest(t.Context(), t, s, cmd), 0)
 			if got := strings.TrimSpace(s.Terminal().Text()); got != tt.want {
-				t.Fatalf("TERM|COLORTERM = %q, want %q", got, tt.want)
+				t.Fatalf("TERM|COLORTERM|NO_COLOR = %q, want %q", got, tt.want)
 			}
 		})
 	}

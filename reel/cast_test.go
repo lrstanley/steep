@@ -157,7 +157,7 @@ func TestCastFormat(t *testing.T) {
 	const palette = "#000000:#cd0000:#00cd00:#cdcd00:#0000ee:#cd00cd:#00cdcd:#e5e5e5:" +
 		"#7f7f7f:#ff0000:#00ff00:#ffff00:#5c5cff:#ff00ff:#00ffff:#ffffff"
 
-	v3 := `{"version":3,"term":{"cols":20,"rows":4,"type":"xterm-ghostty","theme":` +
+	v3 := `{"version":3,"term":{"cols":20,"rows":4,"type":"xterm-256color","theme":` +
 		`{"fg":"#d0d0d0","bg":"#212121","palette":"` + palette + `","cursor":"#ff8000"}},` +
 		`"timestamp":1700000000,"title":"t"}
 [0.000,"o","a<b>"]
@@ -175,7 +175,7 @@ func TestCastFormat(t *testing.T) {
 
 	// v2 has absolute times, and the same events and header fields.
 	v2 := `{"version":2,"width":20,"height":4,"timestamp":1700000000,"title":"t",` +
-		`"env":{"TERM":"xterm-ghostty"},"theme":{"fg":"#d0d0d0","bg":"#212121","palette":"` + palette + `","cursor":"#ff8000"}}
+		`"env":{"TERM":"xterm-256color"},"theme":{"fg":"#d0d0d0","bg":"#212121","palette":"` + palette + `","cursor":"#ff8000"}}
 [0.000,"o","a<b>"]
 [1.001,"i","\r"]
 [1.001,"r","30x5"]

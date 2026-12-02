@@ -7,55 +7,45 @@
 package pty
 
 import (
-	"os"
-	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
 )
 
-const ghostty = "xterm-ghostty"
-
 func TestEnv(t *testing.T) {
 	t.Parallel()
-	got := Env([]string{"A=1", "TERM=screen", "COLORTERM=no"}, true, ghostty)
-	if got[0] != "A=1" || len(got) != 3 || !strings.HasPrefix(got[1], "TERM=") || got[1] == "TERM=screen" || got[2] != "COLORTERM=truecolor" {
-		t.Fatalf("inherited env = %q, want the host's TERM and COLORTERM replaced", got)
+	if got := Env([]string{"A=1"}); !slices.Equal(got, []string{"A=1", "TERM=" + Term, "COLORTERM=truecolor"}) {
+		t.Fatalf("Env = %q, want TERM and COLORTERM added", got)
 	}
-	if kept := Env([]string{"TERM=screen", "COLORTERM=no"}, false, ghostty); !slices.Equal(kept, []string{"TERM=screen", "COLORTERM=no"}) {
-		t.Fatalf("env = %q, want TERM and COLORTERM kept", kept)
-	}
-
-	if hasTerminfo(terminfoPath([]string{"TERMINFO=" + t.TempDir()}), ghostty) {
-		t.Fatal("found an entry in an empty directory")
-	}
-	for _, sub := range []string{"x", "78"} {
-		dir, home := t.TempDir(), t.TempDir()
-		fileTerminfo(t, dir, sub)
-		fileTerminfo(t, filepath.Join(home, ".terminfo"), sub)
-		for _, env := range [][]string{
-			{"TERMINFO=" + dir},
-			{"TERMINFO_DIRS=/nonexistent::" + dir},
-			{"HOME=/nonexistent", "HOME=" + home},
-		} {
-			if !hasTerminfo(terminfoPath(env), ghostty) {
-				t.Errorf("%s/%s: no entry found with %q", sub, ghostty, env)
-			}
-			if found := Env(env, false, ghostty); !slices.Contains(found, "TERM="+ghostty) {
-				t.Errorf("%s/%s: Env(%q) = %q, want TERM=%s", sub, ghostty, env, found, ghostty)
-			}
-		}
+	if kept := Env([]string{"TERM=screen", "COLORTERM=no"}); !slices.Equal(kept, []string{"TERM=screen", "COLORTERM=no"}) {
+		t.Fatalf("Env = %q, want TERM and COLORTERM kept", kept)
 	}
 }
 
-// fileTerminfo files an empty terminfo entry for xterm-ghostty in dir, under
-// sub.
-func fileTerminfo(t *testing.T, dir, sub string) {
-	t.Helper()
-	if err := os.MkdirAll(filepath.Join(dir, sub), 0o750); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, sub, ghostty), nil, 0o600); err != nil {
-		t.Fatal(err)
+func TestHost(t *testing.T) {
+	t.Parallel()
+	utf8 := "LC_CTYPE=" + utf8CType()
+	for _, tc := range []struct {
+		name      string
+		env, want []string
+	}{
+		{
+			"terminal",
+			[]string{
+				"LANG=en_US.UTF-8", "TERM=xterm-kitty", "COLORTERM=truecolor", "TERM_PROGRAM=Apple_Terminal",
+				"KITTY_WINDOW_ID=1", "TMUX=/tmp/tmux", "ZELLIJ=0", "COLUMNS=80", "NO_COLOR=1", "FORCE_COLOR=1",
+				"CLICOLOR_FORCE=1", "PATH=/bin", "TERMINFO=/opt/terminfo", "KITTYX=1",
+			},
+			[]string{"LANG=en_US.UTF-8", "PATH=/bin", "TERMINFO=/opt/terminfo", "KITTYX=1"},
+		},
+		{"no locale", []string{"PATH=/bin"}, []string{"PATH=/bin", utf8}},
+		{"C", []string{"LANG=C"}, []string{"LANG=C", utf8}},
+		{"utf8", []string{"LANG=C.utf8"}, []string{"LANG=C.utf8"}},
+		{"ctype", []string{"LANG=C", "LC_CTYPE=en_GB.UTF-8"}, []string{"LANG=C", "LC_CTYPE=en_GB.UTF-8"}},
+		{"ctype not utf8", []string{"LANG=en_US.UTF-8", "LC_CTYPE=C"}, []string{"LANG=en_US.UTF-8", "LC_CTYPE=C", utf8}},
+		{"all", []string{"LANG=en_US.UTF-8", "LC_ALL=C"}, []string{"LANG=en_US.UTF-8", "LC_ALL=C", "LC_ALL=" + utf8CType()}},
+	} {
+		if got := Host(tc.env); !slices.Equal(got, tc.want) {
+			t.Errorf("%s: Host = %q, want %q", tc.name, got, tc.want)
+		}
 	}
 }

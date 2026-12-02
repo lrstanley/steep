@@ -136,7 +136,7 @@ Your program must ask for the mouse, with `view.MouseMode`, or events are droppe
 #### Snapshots fail in CI but pass locally
 
 - **Colors.** A JSON snapshot's colors depend on the color profile. Set `WithColor` explicitly.
-- **The environment.** A program under `NewExecHarness` sees the host's environment, including `TERM` and `NO_COLOR`.
+- **The environment.** A program under `NewExecHarness` sees the host's environment, less its terminal's variables and color overrides such as `NO_COLOR` (see `reel.Environ`). Anything else it reads, such as `LANG` or `HOME`, can differ.
 - **Times, paths, and names.** Anything from the machine ends up in the snapshot. Pass in fixed values, or use `snapshot.WithTransform`.
 - **Line endings.** Check `.gitattributes` on Windows runners. Snapshots are compared with LF.
 

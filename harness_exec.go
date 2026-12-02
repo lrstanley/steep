@@ -74,15 +74,19 @@ func (h *Harness) ExitStatus(opts ...Option) int {
 }
 
 // applyExecEnv sets cmd's environment from [WithEnvVars] and [WithColor], and
-// otherwise leaves it to [reel.Exec].
+// otherwise leaves it to [reel.Exec]. Both add to [reel.Environ] when cmd's
+// Env is nil, as reel.Exec would use it.
 func (o options) applyExecEnv(cmd *exec.Cmd) {
+	if cmd.Env == nil && (o.envVars != nil || o.color != 0) {
+		cmd.Env = reel.Environ()
+	}
 	if o.envVars != nil {
-		cmd.Env = append(cmd.Environ(), o.envVars...)
+		cmd.Env = append(cmd.Env, o.envVars...)
 	}
 	if o.color == 0 {
 		return
 	}
-	cmd.Env = o.color.env(cmd.Environ())
+	cmd.Env = o.color.env(cmd.Env)
 	if o.color != ColorTrueColor {
 		// Set but empty, as [reel.Exec] adds COLORTERM=truecolor when it is unset.
 		cmd.Env = append(cmd.Env, "COLORTERM=")

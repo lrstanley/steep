@@ -10,11 +10,9 @@ import (
 	"errors"
 	"fmt"
 	"image"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -209,7 +207,7 @@ func (t *Tape) start(ctx context.Context, s *reel.Session, st settings, program 
 	if program == nil {
 		sh := shells[st.shell]
 		cmd := exec.CommandContext(ctx, sh.args[0], sh.args[1:]...) //nolint:gosec // A tape runs what it says.
-		cmd.Env = slices.Concat(hostEnv(), sh.env, t.env)
+		cmd.Env = slices.Concat(reel.Environ(), sh.env, t.env)
 		since := s.Terminal().OutputSeq()
 		p, err := reel.Exec(ctx, s, cmd)
 		if err != nil {
@@ -253,18 +251,6 @@ func (t *Tape) start(ctx context.Context, s *reel.Session, st settings, program 
 // shellQuiet is how long a starting shell's output must go quiet before
 // the commands run.
 const shellQuiet = 200 * time.Millisecond
-
-// hostEnv is the host's environment without TERM and COLORTERM, which
-// describe the host's terminal, so [reel.Exec] sets its own.
-func hostEnv() []string {
-	return slices.DeleteFunc(os.Environ(), func(kv string) bool {
-		name, _, _ := strings.Cut(kv, "=")
-		if runtime.GOOS == "windows" { // Names are case-insensitive there.
-			name = strings.ToUpper(name)
-		}
-		return name == "TERM" || name == "COLORTERM"
-	})
-}
 
 // setColors makes the theme's colors the terminal's defaults, so a program
 // that asks for them, such as to pick light or dark colors, gets them.

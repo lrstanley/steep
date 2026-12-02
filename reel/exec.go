@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"sync"
 	"sync/atomic"
@@ -37,11 +38,12 @@ type Process struct {
 // pseudo-terminal. While the process runs, nothing else should read the
 // session, and no other process can be run on it.
 //
-// The environment is cmd.Env, or the host's when nil. TERM is set to
-// "xterm-ghostty" if its terminfo entry is installed (searched as ncurses
-// does, excluding hashed databases) and "xterm-256color" otherwise, and
-// COLORTERM to "truecolor". TERM and COLORTERM from cmd.Env are kept; the
-// host's are replaced, since they describe the host's terminal.
+// The environment is cmd.Env, or [Environ] when nil, with TERM set to
+// "xterm-256color" and COLORTERM to "truecolor" when it leaves them out.
+// TERM is the same on every host, since xterm-256color's terminfo entry is
+// on every host and the emulator's own, xterm-ghostty, is not; a program
+// finds what the terminal does beyond it with queries, which the terminal
+// answers.
 //
 // cmd's Stdin, Stdout, and Stderr must be nil. On Unix, cmd runs in a new
 // session with the pseudo-terminal as its controlling terminal (Exec sets
@@ -63,7 +65,11 @@ func Exec(ctx context.Context, s *Session, cmd *exec.Cmd) (*Process, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	cmd.Env = pty.Env(cmd.Environ(), cmd.Env == nil, castTermType)
+	env := cmd.Env
+	if env == nil {
+		env = Environ()
+	}
+	cmd.Env = pty.Env(env)
 	pt, err := s.startProcess(cmd)
 	if err != nil {
 		return nil, err
@@ -72,6 +78,16 @@ func Exec(ctx context.Context, s *Session, cmd *exec.Cmd) (*Process, error) {
 	go p.run(ctx, s, cmd, pt)
 	return p, nil
 }
+
+// Environ returns the host's environment as [Exec] gives it to a command
+// whose Env is nil, for a terminal that is reel's rather than the host's:
+// without the variables that describe the host's terminal or override the
+// color support a program finds (such as TERM, COLORTERM, TERM_PROGRAM,
+// TMUX, COLUMNS, NO_COLOR, and FORCE_COLOR), and on Unix, with a UTF-8
+// character type (LC_CTYPE, or LC_ALL when set) when its locale has none,
+// since the terminal decodes UTF-8. Add to it to set a command's
+// environment, so the command still runs as it would with a nil Env.
+func Environ() []string { return pty.Host(os.Environ()) }
 
 // Wait waits for the process to exit and its output to reach the session,
 // and returns its exit status. An [Exit] event is appended after the output

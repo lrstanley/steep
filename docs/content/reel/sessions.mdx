@@ -137,7 +137,7 @@ Resizing the session resizes the pseudo-terminal, and the command gets a `SIGWIN
 
 ### What a recording can expose
 
-A command gets `cmd.Env`, or your whole environment if that's nil, and in CI or your shell that can include tokens. reel doesn't write the environment into a recording, but it records everything the command prints and every key typed. A `.cast` file keeps all of it as plain text. So a shell running `env`, a program printing its config, or a debug log can put a secret in the file.
+A command gets `cmd.Env`, or if that's nil, your environment less your terminal's variables (`reel.Environ`), and in CI or your shell that can include tokens. reel doesn't write the environment into a recording, but it records everything the command prints and every key typed. A `.cast` file keeps all of it as plain text. So a shell running `env`, a program printing its config, or a debug log can put a secret in the file.
 
 Give the command only what it needs:
 

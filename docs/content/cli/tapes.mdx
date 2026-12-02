@@ -173,7 +173,7 @@ Tapes use the syntax of [VHS](https://github.com/charmbracelet/vhs). Commands an
 | `Require PROGRAM` | Fails unless a program is installed |
 | `Source TAPE` | Runs another tape's commands |
 | `Set NAME VALUE` | Changes a setting |
-| `Env NAME VALUE` | Sets an environment variable |
+| `Env NAME VALUE` | Sets an environment variable. See [The environment](/cli/tapes#the-environment). |
 | `Type[@SPEED] "TEXT"` | Types text |
 | `Sleep DUR` | Waits for a while |
 | `Enter`, `Space`, `Backspace`, `Delete`, `Insert`, `Tab`, `Escape` | Presses a key. Each takes a count. |
@@ -212,6 +212,10 @@ The ones in the [configuration table](/cli/configuration) can also be set from a
 | `WaitPattern` | What a plain `Wait` looks for |
 
 `--deny` and `--skip` fail or ignore any command, including reel's.
+
+### The environment
+
+The shell gets your environment, less what would make the same tape record differently in another terminal or on another machine. `TERM` is `xterm-256color` and `COLORTERM` is `truecolor`. Variables that describe your terminal or override color support, such as `TERM_PROGRAM`, `TMUX`, `COLUMNS`, `NO_COLOR`, and `FORCE_COLOR`, are left out. When your locale isn't UTF-8, `LC_CTYPE` is set to `C.UTF-8` (`en_US.UTF-8` on macOS). `Env` sets any of them again.
 
 ## Coming from VHS
 

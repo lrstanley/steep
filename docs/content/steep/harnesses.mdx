@@ -37,7 +37,7 @@ Calling a method a harness doesn't support [fails the test](/steep/failures#a-me
 
 **Coverage.** An exec test covers everything, including `main`, flag parsing, and configuration. A model test starts after all of that.
 
-**The environment.** A model's program sees only `TTY_FORCE=1` and `TERM=xterm-256color` by default, unless you use [`WithEnvVars`](/steep/harnesses#the-environment). A command gets `cmd.Env`, or the host's environment if that's nil.
+**The environment.** A model's program sees only `TTY_FORCE=1` and `TERM=xterm-256color` by default, unless you use [`WithEnvVars`](/steep/harnesses#the-environment). A command gets `cmd.Env`, or if that's nil, the host's environment without its terminal's variables, as `reel.Environ` returns it.
 
 **Coverage reports.** A model runs in your test's process, so `go test -cover` counts it. A separate binary needs `go build -cover` and `GOCOVERDIR` to be counted.
 

@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"getsteep.dev/steep/reel/internal/asciicast"
+	"getsteep.dev/steep/reel/internal/pty"
 	"getsteep.dev/steep/reel/vt"
 )
 
@@ -38,9 +39,9 @@ const (
 	CastV3 CastVersion = 3
 )
 
-// castTermType is the terminal type written to headers (the emulator is
-// libghostty-vt).
-const castTermType = "xterm-ghostty"
+// castTermType is the terminal type written to headers: the TERM [Exec]
+// gives a program.
+const castTermType = pty.Term
 
 var _ io.WriterTo = (*Timeline)(nil)
 
