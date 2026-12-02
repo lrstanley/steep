@@ -142,7 +142,7 @@
 //	Theme <json|name>     the palette: xterm.js theme JSON, or a name from
 //	                      the catalog (see package themes); also the
 //	                      terminal's default colors
-//	Padding <px>          60
+//	Padding <px>          60, under the named look's (see Look)
 //	Margin <px>           with MarginFill behind it, or the theme background
 //	MarginFill <fill>     the backdrop, in the margin and through Opacity:
 //	                      #rrggbb, a gradient of colors after an optional
@@ -164,6 +164,9 @@
 //	Columns, Rows <n>     the screen in cells, instead of fitting it to
 //	                      Width and Height (see [Tape.Run])
 //	Title <string>        the recording's title ([reel.WithTitle])
+//	Look <name>           a named look, such as framed, under every other
+//	                      setting, whichever comes first (see
+//	                      [look.Look.Resolve])
 //	Scrollbar <bool>      [render.WithScrollbar]
 //	PromptMarks <bool>    [render.WithPromptMarks]
 //	LinkUnderline <bool>  [render.WithLinkUnderline]

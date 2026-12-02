@@ -1,9 +1,30 @@
 ---
 title: Appearance
-description: Title bars, keys, toasts, themes, and fonts, turned on and off with flags.
+description: Named looks, title bars, keys, toasts, themes, and fonts, turned on and off with flags.
 ---
 
 These flags change how a recording is drawn, and they work on `run`, `export`, `attach`, `rec`, and session exports. Since an export is a replay, you can try them on a `.cast` as many times as you like. Each of these previews was made by `reel export` on one recording.
+
+## Looks
+
+`--look` starts from a named look, which sets a few of the flags below together. Anything you set yourself wins over it, whether it's a flag, an environment variable, or a tape's `Set`, and in any order, so `--look framed --margin 0` is `framed` without a margin.
+
+```console
+reel run demo.tape --look framed --theme "Tokyo Night"
+reel run demo.tape --look framed --theme "Catppuccin Latte"
+```
+
+<Demo src="cli-look-framed-dark.png" alt="A tour of a dark theme in a window with a title bar, on a gradient of slate blue, with a soft shadow" />
+
+<Demo src="cli-look-framed-light.png" alt="The same tour in a light theme, on a gradient of pale blue" />
+
+| Look | Sets |
+| --- | --- |
+| `default` | Nothing: reel's defaults, or VHS's for a tape. Use it to undo a tape's `Set Look`. |
+| `bare` | Only the terminal: `--no-chrome`, `--padding 0`, `--margin 0`, `--radius 0`, and `--shadow none` |
+| `framed` | `--chrome`, padding, a margin, rounded corners, and a shadow, on a backdrop that fits the theme |
+
+`framed` sizes its padding, margin, corners, and shadow to the font, so they keep their proportions at any `--font-size`. Its backdrop is a gradient made from the theme's background: a little lighter behind a dark theme and a little darker behind a light one, with a touch more color, and a shadow of the same hue. Any theme gets one that fits, light or dark.
 
 ## Chrome
 

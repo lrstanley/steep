@@ -11,6 +11,7 @@ require (
 	github.com/charmbracelet/x/term v0.2.2
 	github.com/lrstanley/bubbletint/v2 v2.0.4
 	github.com/lrstanley/clix/v2 v2.0.7
+	github.com/lucasb-eyer/go-colorful v1.4.1
 	golang.org/x/image v0.48.0
 	golang.org/x/sys v0.50.0
 )
@@ -29,7 +30,6 @@ require (
 	github.com/gen2brain/webp v0.6.4 // indirect
 	github.com/google/jsonschema-go v0.4.3 // indirect
 	github.com/lmittmann/tint v1.2.1 // indirect
-	github.com/lucasb-eyer/go-colorful v1.4.1 // indirect
 	github.com/mattn/go-runewidth v0.0.31 // indirect
 	github.com/muesli/cancelreader v0.2.2 // indirect
 	github.com/rivo/uniseg v0.4.7 // indirect

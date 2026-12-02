@@ -66,6 +66,8 @@ export_demo cli-zoom.webp --zoom 'cells=1,10,38,14;between=brew:start,brew:done'
 export_demo cli-redact.webp --redact-regexp 'tea-[0-9a-f]+' "${frame[@]}"
 
 cp "$docs/tapes/theme-sample" "$bin/"
+reel run "$docs/tapes/themes.tape" "${size[@]}" --look framed --theme "Tokyo Night" -o "$demos/cli-look-framed-dark.png"
+reel run "$docs/tapes/themes.tape" "${size[@]}" --look framed --theme "Catppuccin Latte" -o "$demos/cli-look-framed-light.png"
 for theme in "Tokyo Night" "Gruvbox Dark" "Cyberpunk" "Nord" "Catppuccin Latte" "Rose Pine Dawn"; do
     reel run "$docs/tapes/themes.tape" "${size[@]}" --chrome --theme "$theme" -o "$demos/cli-theme-$(tr 'A-Z ' 'a-z-' <<<"$theme").png"
 done

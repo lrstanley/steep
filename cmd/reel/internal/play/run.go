@@ -305,6 +305,13 @@ func (t *Tape) plan(st settings, cfg runConfig, warnings *[]string) (plan, error
 		fontSize = 0
 		pl.profile.Fit = image.Pt(st.width, st.height)
 	}
+	// The named look goes under the tape's settings, and VHS's padding
+	// under it.
+	st.Look, err = st.Resolve(fontSize)
+	if err != nil {
+		return pl, err
+	}
+	st.Padding = cmp.Or(st.Padding, new(defaultPadding))
 	opts, warns, err := st.Render(fontSize)
 	if err != nil {
 		return pl, err

@@ -8,10 +8,12 @@ There's no configuration file. A tape configures a demo, and flags and environme
 1. A flag, such as `--theme`
 2. Its environment variable, such as `REEL_THEME`
 3. The tape's `Set`, such as `Set Theme`
-4. The default, which is VHS's for tapes, and reel's otherwise
+4. The [named look](/cli/appearance#looks), from `--look`, `REEL_LOOK`, or `Set Look`
+5. The default, which is VHS's for tapes, and reel's otherwise
 
 | Flag | Environment | Tape setting |
 | --- | --- | --- |
+| `--look NAME` ([looks](/cli/appearance#looks)) | `REEL_LOOK` | `Look` |
 | `--theme NAME\|FILE\|JSON` | `REEL_THEME` | `Theme` |
 | `--font FAMILY[,FAMILY...]` | `REEL_FONT` | `FontFamily` |
 | `--font-size PX` | `REEL_FONT_SIZE` | `FontSize` |

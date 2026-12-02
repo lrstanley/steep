@@ -492,7 +492,7 @@ Set FontSize 40
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d := defaults.settings; d.width != 1200 || d.height != 600 || d.FontSize != nil || *d.Padding != 60 ||
+	if d := defaults.settings; d.width != 1200 || d.height != 600 || d.FontSize != nil || d.Padding != nil ||
 		d.typingSpeed != 50*time.Millisecond || d.waitTimeout != 15*time.Second || d.waitPattern.String() != ">$" ||
 		!d.cursorBlink || *d.Theme != "Catppuccin Mocha" {
 		t.Errorf("defaults = %+v, want VHS's, with the theme name", d)
@@ -502,6 +502,7 @@ Set FontSize 40
 		"Set LoopOffset 20%":         "1:5: LoopOffset is not supported",
 		"Set Foo 1":                  `1:5: unknown setting "Foo"`,
 		"Set Shell ksh":              `unknown shell "ksh"`,
+		"Set Look fancy":             `1:5: unknown look "fancy"`,
 		"Set FontSize 0":             "1:14: FontSize must not be 0",
 		"Set Width big":              `1:11: Width: "big" is not a whole number`,
 		"Set Columns 0":              "1:13: Columns must be at least 1, got 0",

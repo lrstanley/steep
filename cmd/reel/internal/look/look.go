@@ -35,11 +35,13 @@ const none = "none"
 
 // Look is how a recording looks. A nil field is unset, so that layers of
 // it can be merged (see [Look.Merge]): a tape's settings, then the
-// environment and flags over them. Unset fields take reel's defaults.
+// environment and flags over them. Under them all is the named look Base
+// picks (see [Look.Resolve]), and unset fields take reel's defaults.
 //
 // The kong tags make it the CLI's flags; each tape setting of the same
 // meaning is named in its help.
 type Look struct {
+	Base          *string  `name:"look" env:"REEL_LOOK" placeholder:"NAME" help:"Named look to start from: bare, default, or framed; anything else set wins over it (tape: Look)."`
 	Theme         *string  `name:"theme" env:"REEL_THEME" placeholder:"NAME|FILE|JSON" help:"Theme: a name from \"reel themes\", a file of xterm.js theme JSON, or that JSON (tape: Theme)."`
 	FontFamily    *string  `name:"font" env:"REEL_FONT" placeholder:"FAMILY[,FAMILY...]" help:"Font family; the first installed one of a comma-separated list (tape: FontFamily)."`
 	FontSize      *float64 `name:"font-size" env:"REEL_FONT_SIZE" placeholder:"PX" help:"Font size in pixels (tape: FontSize)."`
@@ -67,6 +69,7 @@ type Look struct {
 
 // Merge returns l with the fields o sets replacing l's.
 func (l Look) Merge(o Look) Look {
+	l.Base = cmp.Or(o.Base, l.Base)
 	l.Theme = cmp.Or(o.Theme, l.Theme)
 	l.FontFamily = cmp.Or(o.FontFamily, l.FontFamily)
 	l.FontSize = cmp.Or(o.FontSize, l.FontSize)
@@ -94,8 +97,13 @@ func (l Look) Merge(o Look) Look {
 }
 
 // Validate reports a set field with a value no recording can have, and a
-// theme, backdrop, or shadow that does not resolve.
+// named look, theme, backdrop, or shadow that does not resolve.
 func (l Look) Validate() error {
+	if l.Base != nil {
+		if _, err := lookupNamed(*l.Base); err != nil {
+			return err
+		}
+	}
 	if l.Theme != nil {
 		if _, err := themes.Resolve(*l.Theme); err != nil {
 			return err
@@ -143,10 +151,14 @@ func (l Look) Palette() (pal render.Palette, themed bool, err error) {
 	return pal, err == nil, err
 }
 
-// Render returns the render options of l, drawn at fontSize, or at the
-// renderer's default size when it is zero, and warnings about what it
-// could only approximate.
+// Render returns the render options of l over its named look (see
+// [Look.Resolve]), drawn at fontSize, or at the renderer's default size when
+// it is zero, and warnings about what it could only approximate.
 func (l Look) Render(fontSize float64) (opts []render.Option, warnings []string, err error) {
+	l, err = l.Resolve(fontSize)
+	if err != nil {
+		return nil, nil, err
+	}
 	pal, themed, err := l.Palette()
 	if err != nil {
 		return nil, nil, err

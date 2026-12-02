@@ -86,7 +86,8 @@ func defaultShell() string {
 }
 
 // settings are a tape's Set values: how it looks, and how it runs. Those
-// VHS has defaults for start at them (see [newSettings]).
+// VHS has defaults for start at them (see [newSettings]), except Padding,
+// whose default goes under the named look (see [Tape.plan]).
 type settings struct {
 	look.Look
 
@@ -105,8 +106,7 @@ type settings struct {
 
 func newSettings() settings {
 	return settings{
-		Padding: new(defaultPadding),
-		shell:   defaultShell(), width: defaultWidth, height: defaultHeight,
+		shell: defaultShell(), width: defaultWidth, height: defaultHeight,
 		typingSpeed: defaultTypingSpeed, waitTimeout: defaultWaitTimeout,
 		waitPattern: defaultWaitPattern, cursorBlink: true,
 	}
@@ -188,6 +188,8 @@ func (c *compiler) setOther(s *settings, name syntax.Token) (string, error) {
 			return "", c.errorf(tok.Pos, "%w", err)
 		}
 		*fresh(&s.Theme) = tok.Text
+	case "Look":
+		return "", c.namedLook(s, name)
 	case "MarginFill":
 		v, err := c.stringArg(name)
 		if err != nil {
@@ -260,6 +262,19 @@ func (c *compiler) setOther(s *settings, name syntax.Token) (string, error) {
 func fresh[T any](p **T) *T {
 	*p = new(T)
 	return *p
+}
+
+// namedLook reads Set Look: the name of a named look (see [look.Names]).
+func (c *compiler) namedLook(s *settings, name syntax.Token) error {
+	v, err := c.stringArg(name)
+	if err != nil {
+		return err
+	}
+	if err = (look.Look{Base: &v}).Validate(); err != nil {
+		return c.errorf(name.Pos, "%w", err)
+	}
+	*fresh(&s.Base) = v
+	return nil
 }
 
 // captionPause reads Set CaptionPause: a duration, such as 2s, auto, or

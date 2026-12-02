@@ -23,6 +23,7 @@ import (
 	syntax "getsteep.dev/steep/cmd/reel/internal/tape"
 	"getsteep.dev/steep/cmd/reel/internal/themes"
 	"getsteep.dev/steep/reel"
+	"getsteep.dev/steep/reel/render"
 )
 
 // echo is an in-process program with a "> " prompt that echoes what it
@@ -304,6 +305,47 @@ func TestRunThemes(t *testing.T) {
 	want := themes.Lookup("Dracula").Bg
 	if r, g, b, _ := got.RGBA(); r>>8 != uint32(want.R) || g>>8 != uint32(want.G) || b>>8 != uint32(want.B) {
 		t.Errorf("terminal background = %v, want %v", got, want.Hex())
+	}
+}
+
+// TestPlanLook checks that a named look goes under the tape's settings and
+// the flags, whichever came first, and VHS's padding under the look.
+func TestPlanLook(t *testing.T) {
+	// At FontSize 10, framed's padding is 10 and its margin 25.
+	const head = "Set FontSize 10\nSet Columns 10\nSet Rows 2\n"
+	for _, tt := range []struct {
+		tape  string
+		flags look.Look
+		want  int // The grid's left edge: the margin and padding.
+	}{
+		{tape: "", want: 60},
+		{tape: "Set Look default", want: 60},
+		{tape: "Set Look framed", want: 35},
+		{tape: "Set Padding 4\nSet Look framed", want: 29},
+		{tape: "Set Look framed\nSet Padding 4", want: 29},
+		{tape: "Set Look framed", flags: look.Look{Margin: new(0)}, want: 10},
+		{tape: "Set Look framed\nSet Padding 4", flags: look.Look{Base: new("bare")}, want: 4},
+		{tape: "Set Look bare", want: 0},
+	} {
+		tape, err := parseString(head + tt.tape)
+		if err != nil {
+			t.Fatal(err)
+		}
+		st := tape.settings
+		st.Look = st.Merge(tt.flags)
+		var warnings []string
+		pl, err := tape.plan(st, runConfig{look: tt.flags, noRecord: true}, &warnings)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r, err := render.New(pl.profile.Render...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := r.Layout(pl.cols, pl.rows).Grid.Min.X; got != tt.want {
+			t.Errorf("%q with flags %+v: grid starts at x %d, want %d", tt.tape, tt.flags, got, tt.want)
+		}
+		_ = r.Close()
 	}
 }
 
