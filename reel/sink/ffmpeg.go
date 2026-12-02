@@ -139,6 +139,11 @@ var videoProfiles = map[Format]videoProfile{ //nolint:exhaustive // GIF and PNG 
 			}
 			return []string{
 				"-crf", strconv.Itoa(crf),
+				// No B-frames: the muxer takes the track's length from the
+				// last frame in decode order, and a B-frame decoded after the
+				// last frame shown drops that frame's hold. Terminal frames
+				// come out about the same size without them.
+				"-bf", "0",
 				"-movflags", "+faststart",
 				// MP4 otherwise picks a track timescale from a guessed frame
 				// rate, which rounds the frame times. 90kHz, the MPEG clock,

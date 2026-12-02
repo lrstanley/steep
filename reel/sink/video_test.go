@@ -246,6 +246,50 @@ func TestVideoTimelineFollowsDelays(t *testing.T) {
 	}
 }
 
+// TestVideoKeepsLastHold checks that a recording ending on a long hold keeps
+// it. Frames that change a little at a time make x264 use B-frames, and the
+// MP4 muxer takes a track's length from the last frame in decode order, which
+// was a B-frame shown before the hold. WebM, without B-frames, is the control.
+func TestVideoKeepsLastHold(t *testing.T) {
+	t.Parallel()
+
+	for _, format := range []Format{FormatMP4, FormatWebM} {
+		t.Run(string(format), func(t *testing.T) {
+			t.Parallel()
+			info := requireVideo(t, format)
+			path := filepath.Join(t.TempDir(), "out."+string(format))
+			enc, err := CreateVideo(path, format)
+			if err != nil {
+				t.Fatal(err)
+			}
+			const frames, step = 30, 40 * time.Millisecond
+			for i := range frames {
+				img := solidNRGBA(64, 32, videoTestColors[0])
+				for y := 8; y < 24; y++ {
+					for x := 2 * i; x < 2*i+4; x++ {
+						img.SetNRGBA(x, y, videoTestColors[3])
+					}
+				}
+				delay := step
+				if i == frames-1 {
+					delay = 2 * time.Second
+				}
+				if err = enc.WriteFrame(Frame{Image: img, Delay: delay}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err = enc.Close(); err != nil {
+				t.Fatal(err)
+			}
+
+			_, total := videoTimeline(t, info, path)
+			if want := (frames-1)*step + 2*time.Second; total != want {
+				t.Fatalf("duration = %v, want %v", total, want)
+			}
+		})
+	}
+}
+
 // TestVideoHighFrameRate checks that 120 FPS frames, timed to the
 // nanosecond as reel's pipeline times them, keep their times: to the 90kHz
 // clock in MP4, so ffprobe reads 120 FPS, and to the millisecond in WebM.
