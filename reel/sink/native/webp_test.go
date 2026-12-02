@@ -221,3 +221,40 @@ func TestDriverOnlyWebP(t *testing.T) {
 		t.Fatalf("Check(webp) = %v", err)
 	}
 }
+
+// TestWebPResizeCanvas checks that frames of other sizes keep the first
+// frame's canvas: a smaller one centered with transparency around it, and a
+// larger one scaled down to fit.
+func TestWebPResizeCanvas(t *testing.T) {
+	t.Parallel()
+	red := color.NRGBA{R: 0xff, A: 0xff}
+	data := encode(t, []testFrame{
+		{solid(32, 32, red), 100 * time.Millisecond},
+		{solid(16, 8, red), 100 * time.Millisecond},
+		{solid(64, 32, red), 100 * time.Millisecond},
+	})
+	anim := decode(t, data)
+	if len(anim.Image) != 3 {
+		t.Fatalf("decoded %d frames, want 3", len(anim.Image))
+	}
+	for _, tc := range []struct {
+		frame, x, y int
+		opaque      bool
+	}{
+		{1, 16, 16, true},
+		{1, 4, 16, false},
+		{1, 16, 4, false},
+		{1, 9, 13, true},
+		{2, 1, 16, true},
+		{2, 16, 4, false},
+		{2, 16, 28, false},
+	} {
+		img := nrgbaOf(anim.Image[tc.frame])
+		if img.Rect.Size() != image.Pt(32, 32) {
+			t.Fatalf("frame %d is %v, want the first frame's 32x32", tc.frame, img.Rect.Size())
+		}
+		if got := img.NRGBAAt(tc.x, tc.y).A == 0xff; got != tc.opaque {
+			t.Errorf("frame %d at %d,%d opaque = %v, want %v", tc.frame, tc.x, tc.y, got, tc.opaque)
+		}
+	}
+}

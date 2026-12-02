@@ -805,7 +805,7 @@ func TestGIFDeltaFramesSizeChange(t *testing.T) {
 		}
 		return img
 	}
-	sizes := []image.Point{{20, 10}, {20, 10}, {30, 16}, {30, 16}}
+	sizes := []image.Point{{20, 10}, {20, 10}, {30, 16}, {10, 4}}
 	for i, s := range sizes {
 		c := color.NRGBA{R: uint8(i * 60), G: 50, B: 90, A: 255}
 		if err := appendRecordingFrame(rec, OptimizeAll, nil, false, solid(s.X, s.Y, c), time.Millisecond); err != nil {
@@ -817,9 +817,37 @@ func TestGIFDeltaFramesSizeChange(t *testing.T) {
 	if len(frames) != len(sizes) {
 		t.Fatalf("got %d frames, want %d", len(frames), len(sizes))
 	}
+	if rec.size != sizes[0] {
+		t.Errorf("canvas = %v, want the first frame's %v", rec.size, sizes[0])
+	}
 	for i, f := range frames {
-		if got, want := f.Bounds().Size(), sizes[i]; got != want {
-			t.Errorf("frame %d size = %v, want %v", i, got, want)
+		if got, want := f.Bounds().Size(), sizes[0]; got != want {
+			t.Errorf("frame %d size = %v, want the canvas's %v", i, got, want)
+		}
+	}
+	// The 30x16 frame is scaled down to 19x10 and centered; the 10x4 one is
+	// centered at its own size, with transparency around it.
+	opaque := func(f *image.Paletted, x, y int) bool {
+		_, _, _, a := f.At(x, y).RGBA()
+		return a == 0xffff
+	}
+	for _, tc := range []struct {
+		frame, x, y int
+		opaque      bool
+	}{
+		{2, 0, 5, true},
+		{2, 18, 5, true},
+		{2, 19, 5, false},
+		{2, 10, 0, true},
+		{3, 5, 3, true},
+		{3, 14, 6, true},
+		{3, 4, 5, false},
+		{3, 15, 5, false},
+		{3, 10, 2, false},
+		{3, 10, 7, false},
+	} {
+		if got := opaque(frames[tc.frame], tc.x, tc.y); got != tc.opaque {
+			t.Errorf("frame %d at %d,%d opaque = %v, want %v", tc.frame, tc.x, tc.y, got, tc.opaque)
 		}
 	}
 }

@@ -23,7 +23,10 @@ import (
 
 // GIFEncoder is a [Sink] that writes an animated GIF. It keeps the frames
 // palettized in memory and encodes the GIF on [GIFEncoder.Close], as the
-// palette and disposal passes need the whole recording.
+// palette and disposal passes need the whole recording. The canvas is the
+// first frame's size: a later frame of another size is centered on it, and
+// scaled down to fit when it is larger, keeping its shape, with transparency
+// or the background ([WithBackground]) around it.
 //
 // It reads [WithOptimize], [WithBackground], [WithLoopCount], [WithMaxFrames],
 // and [WithMaxBytes]. Other options are ignored.
@@ -139,6 +142,8 @@ func encodeGIF(ctx context.Context, w io.Writer, rec *gifRecording, opts options
 		if err := optimizeDisposals(ctx, rec); err != nil {
 			return err
 		}
+	} else {
+		rec.disposal = gifopt.Disposals(rec.images, image.Rectangle{Max: rec.size})
 	}
 	out := buildGIF(rec, global)
 	if opts.optimize.has(OptimizeColorQuantization) {
@@ -194,8 +199,11 @@ func optimizeDisposals(ctx context.Context, rec *gifRecording) error {
 // gifRecording holds the palettized frames of a GIF capture.
 type gifRecording struct {
 	loopCount int
-	// size is the canvas size, which the newest frame sets.
+	// size is the canvas size, which the first frame sets, and canvas holds
+	// a frame of another size, which placer places on it.
 	size   image.Point
+	canvas *image.NRGBA
+	placer placer
 	images []*image.Paletted
 	delays []time.Duration
 	// bytes is the pixel storage held by images, not counting last or spare.
@@ -358,7 +366,16 @@ func appendRecordingFrame(
 		return errEmptyFrame
 	}
 
-	rec.size = bounds.Size()
+	switch size := bounds.Size(); {
+	case rec.size == image.Point{}:
+		rec.size = size
+	case size != rec.size:
+		if rec.canvas == nil {
+			rec.canvas = image.NewNRGBA(image.Rectangle{Max: rec.size})
+		}
+		rec.placer.place(rec.canvas, frame)
+		frame, bounds = rec.canvas, rec.canvas.Rect
+	}
 
 	adaptive := rec.capturePalette(isolated)
 	pm := rec.spare
@@ -373,7 +390,8 @@ func appendRecordingFrame(
 	adaptive.Palettize(pm, frame) // replaces pm.Palette if adaptive rolls over
 
 	// Indices on different palettes cannot be diffed, so a palette change
-	// starts a new segment. A canvas size change ends delta mode for good.
+	// starts a new segment. A frame at another place on the canvas ends delta
+	// mode for good.
 	startSegment := len(rec.images) == 0
 	if prev := rec.activePalette(); prev != nil && !palette.Same(prev, pm.Palette) {
 		rec.endDeltaSegment()

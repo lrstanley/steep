@@ -39,9 +39,11 @@ func CheckVideo(format Format, opts ...Option) error {
 
 // VideoEncoder is a [Sink] that encodes frames as they arrive through a
 // [Driver], [FFmpeg] by default. Each frame keeps its own delay, so a hold
-// stays a single frame. The canvas is the first frame's size: later frames of
-// another size are anchored at the top left, and cropped or padded with the
-// background.
+// stays a single frame. The canvas is the first frame's size: a later frame
+// of another size is centered on it, and scaled down to fit when it is
+// larger, keeping its shape, as a [GIFEncoder] places one. Around it is
+// transparent, or the background where the format has no alpha or
+// [WithBackground] is set.
 type VideoEncoder struct {
 	opts   options
 	cfg    VideoConfig
@@ -51,8 +53,10 @@ type VideoEncoder struct {
 
 	job    Job
 	bounds image.Rectangle
-	// canvas holds frames that cannot be passed on as is.
+	// canvas holds frames that cannot be passed on as is, and placer
+	// places those of another size on it.
 	canvas *image.NRGBA
+	placer placer
 	// clock times frames in the format's ticks ([FrameTick]).
 	clock  clock
 	frames int
@@ -149,24 +153,26 @@ func (s *VideoEncoder) streamable(img image.Image) *image.NRGBA {
 	if src, ok := img.(*image.NRGBA); ok && src.Rect == s.bounds && src.Stride == src.Rect.Dx()*4 && (!composite || src.Opaque()) {
 		return src
 	}
-	src := asNRGBA(img)
 	if s.canvas == nil {
 		s.canvas = image.NewNRGBA(s.bounds)
 	}
 	dst := s.canvas
-	w := min(dst.Rect.Dx(), src.Rect.Dx())
-	h := min(dst.Rect.Dy(), src.Rect.Dy())
-	if w < dst.Rect.Dx() || h < dst.Rect.Dy() {
-		fill := color.NRGBA{}
+	w := dst.Rect.Dx() * 4
+	if img.Bounds().Size() != s.bounds.Size() {
+		s.placer.place(dst, img)
 		if composite {
-			fill = s.cfg.Background
+			for y := range dst.Rect.Dy() {
+				row := dst.Pix[y*dst.Stride:][:w]
+				compositeRow(row, row, s.cfg.Background)
+			}
 		}
-		fillNRGBA(dst, fill)
+		return dst
 	}
-	for y := range h {
+	src := asNRGBA(img)
+	for y := range dst.Rect.Dy() {
 		si := src.PixOffset(src.Rect.Min.X, src.Rect.Min.Y+y)
-		srcRow := src.Pix[si : si+w*4]
-		dstRow := dst.Pix[y*dst.Stride : y*dst.Stride+w*4]
+		srcRow := src.Pix[si : si+w]
+		dstRow := dst.Pix[y*dst.Stride:][:w]
 		if !composite {
 			copy(dstRow, srcRow)
 			continue
@@ -174,18 +180,6 @@ func (s *VideoEncoder) streamable(img image.Image) *image.NRGBA {
 		compositeRow(dstRow, srcRow, s.cfg.Background)
 	}
 	return dst
-}
-
-// fillNRGBA sets every pixel of the tightly packed img to c. draw.Draw has no
-// fast path for an NRGBA destination.
-func fillNRGBA(img *image.NRGBA, c color.NRGBA) {
-	row := img.Pix[:img.Rect.Dx()*4]
-	for i := 0; i < len(row); i += 4 {
-		row[i], row[i+1], row[i+2], row[i+3] = c.R, c.G, c.B, c.A
-	}
-	for y := 1; y < img.Rect.Dy(); y++ {
-		copy(img.Pix[y*img.Stride:], row)
-	}
 }
 
 // compositeRow blends NRGBA src over the opaque bg into dst.

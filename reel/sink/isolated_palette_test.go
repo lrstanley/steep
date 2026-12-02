@@ -128,7 +128,13 @@ func TestIsolatedFramesSkipSharedPalette(t *testing.T) {
 
 	ap := palette.NewAdaptive(true, false)
 	rec := &gifRecording{adaptive: ap}
-	intro := solidColorsFrame(offGridColors(40), 8)
+	// The frames are one size, so the second is not scaled onto the
+	// first's canvas.
+	introColors := offGridColors(40)
+	for len(introColors) < 255 {
+		introColors = append(introColors, introColors[len(introColors)%40])
+	}
+	intro := solidColorsFrame(introColors, 8)
 	if err := appendRecordingFrame(rec, OptimizeAll, nil, true, intro, time.Millisecond); err != nil {
 		t.Fatal(err)
 	}

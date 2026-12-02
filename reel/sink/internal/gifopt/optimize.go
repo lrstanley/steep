@@ -69,8 +69,10 @@ func (c *disposalCanvas) mutable() *image.Paletted {
 // frame before, as [BlitOpaque] applies them. screen must not be empty, and
 // there must be at least two frames, with a delay for each.
 //
-// Only [gif.DisposalNone] and [gif.DisposalPrevious] are used, so the GIF's
-// background color never shows. It stops with ctx's error once ctx is done.
+// Only [gif.DisposalNone] and [gif.DisposalPrevious] are used, but for a
+// frame that turns a pixel that shows transparent, which only
+// [gif.DisposalBackground] of the frame before can do (see
+// [disposeToBackground]). It stops with ctx's error once ctx is done.
 func Optimize(
 	ctx context.Context,
 	screen image.Rectangle,
@@ -83,7 +85,7 @@ func Optimize(
 	first := frameForDiff(frames[0], screen)
 	canvas := disposalCanvas{view: first}
 
-	plans, firstDelayExtra, err := planDisposalFrames(ctx, frames, delays, deltaAt, &canvas, screen)
+	plans, firstDelayExtra, clearFirst, err := planDisposalFrames(ctx, frames, delays, deltaAt, &canvas, screen)
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -92,13 +94,17 @@ func Optimize(
 	outFrames[0] = first
 	outDelays[0] = delays[0] + firstDelayExtra
 	disposals[0] = gif.DisposalNone
+	if clearFirst {
+		disposals[0] = gif.DisposalBackground
+	}
 	return outFrames, outDelays, disposals, nil
 }
 
 // planDisposalFrames diffs each frame after the first against the simulated
 // canvas, plans its output frame, and applies it to the canvas. A frame on a
 // different palette than the canvas is diffed by color instead of index.
-func planDisposalFrames(ctx context.Context, frames []*image.Paletted, delays []time.Duration, deltaAt int, canvas *disposalCanvas, screen image.Rectangle) (plans []framePlan, firstDelayExtra time.Duration, err error) {
+// clearFirst is set when the first frame is disposed of to the background.
+func planDisposalFrames(ctx context.Context, frames []*image.Paletted, delays []time.Duration, deltaAt int, canvas *disposalCanvas, screen image.Rectangle) (plans []framePlan, firstDelayExtra time.Duration, clearFirst bool, err error) {
 	n := len(frames)
 	canvasArea := screen.Dx() * screen.Dy()
 	plans = make([]framePlan, 0, n-1)
@@ -107,7 +113,7 @@ func planDisposalFrames(ctx context.Context, frames []*image.Paletted, delays []
 	var cur *image.Paletted
 	for i := 1; i < n; i++ {
 		if cerr := ctx.Err(); cerr != nil {
-			return nil, 0, cerr
+			return nil, 0, false, cerr
 		}
 		var full *image.Paletted
 		switch {
@@ -144,6 +150,17 @@ func planDisposalFrames(ctx context.Context, frames []*image.Paletted, delays []
 
 		var plan framePlan
 		switch {
+		case clears(canvas.view, full, bbox):
+			// The canvas is cleared, so the frame is drawn whole.
+			if disposeToBackground(plans, canvas.view) {
+				clearFirst = true
+			}
+			plan = framePlan{
+				kind:     planFullKeyframe,
+				delay:    delays[i],
+				disposal: gif.DisposalNone,
+				image:    Clone(full),
+			}
 		case float64(diffArea)/float64(canvasArea) >= dirtyRectThreshold:
 			plan = framePlan{
 				kind:     planFullKeyframe,
@@ -194,7 +211,122 @@ func planDisposalFrames(ctx context.Context, frames []*image.Paletted, delays []
 		applyPlanToCanvas(canvas, plan)
 	}
 
-	return plans, firstDelayExtra, nil
+	return plans, firstDelayExtra, clearFirst, nil
+}
+
+// clears reports whether full is transparent at a pixel within bbox where
+// canvas, the screen before it, is not. Drawing a frame never makes a pixel
+// transparent, so such a frame needs the canvas cleared first.
+func clears(canvas, full *image.Paletted, bbox image.Rectangle) bool {
+	for y := bbox.Min.Y; y < bbox.Max.Y; y++ {
+		fSpan, okF := palettedSpan(full, bbox.Min.X, y, bbox.Dx())
+		cSpan, okC := palettedSpan(canvas, bbox.Min.X, y, bbox.Dx())
+		if !okF || !okC {
+			for x := bbox.Min.X; x < bbox.Max.X; x++ {
+				if indexAt(full, x, y) == palette.TransparentIndex && indexAt(canvas, x, y) != palette.TransparentIndex {
+					return true
+				}
+			}
+			continue
+		}
+		if bytes.IndexByte(fSpan, palette.TransparentIndex) < 0 {
+			continue
+		}
+		for x, idx := range fSpan {
+			if idx == palette.TransparentIndex && cSpan[x] != palette.TransparentIndex {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// disposeToBackground clears the canvas after the last of plans, whose
+// screen afterwards is view, with [gif.DisposalBackground], which clears
+// the rectangle of a frame once it has shown. A frame that does not cover
+// the screen, or that restores what was under it, is replaced by a whole
+// frame of what it showed, so the whole canvas is cleared. With no plans,
+// the first frame, which covers the screen, is the one to dispose of, and
+// it returns true.
+func disposeToBackground(plans []framePlan, view *image.Paletted) (first bool) {
+	if len(plans) == 0 {
+		return true
+	}
+	last := &plans[len(plans)-1]
+	if last.image.Rect.Eq(view.Rect) && last.disposal == gif.DisposalNone {
+		last.disposal = gif.DisposalBackground
+		return false
+	}
+	shown := Clone(view)
+	if last.disposal == gif.DisposalPrevious {
+		blitTransparent(last.image, shown)
+	}
+	*last = framePlan{kind: planFullKeyframe, delay: last.delay, disposal: gif.DisposalBackground, image: shown}
+	return false
+}
+
+// Disposals returns the disposal method of each of frames, which each cover
+// screen and are drawn whole, one over the last: [gif.DisposalNone], but for
+// a frame before one that turns a pixel that shows transparent, which is
+// [gif.DisposalBackground], so the canvas is cleared for it. It is nil when
+// every frame is DisposalNone. Frames that do not cover screen are left
+// alone.
+func Disposals(frames []*image.Paletted, screen image.Rectangle) []byte {
+	var disposals []byte
+	// shown is the opaque pixels of the screen before each frame, nil
+	// while that is all of them.
+	var shown []bool
+	for i, f := range frames {
+		if !f.Rect.Eq(screen) {
+			return disposals
+		}
+		if bytes.IndexByte(f.Pix, palette.TransparentIndex) < 0 {
+			shown = nil
+			continue
+		}
+		if i > 0 && clearsShown(f, shown) {
+			if disposals == nil {
+				disposals = make([]byte, len(frames))
+			}
+			disposals[i-1] = gif.DisposalBackground
+			shown = make([]bool, screen.Dx()*screen.Dy())
+		} else if shown == nil {
+			// The first frame: f is transparent, so this is never reached
+			// later, when the whole screen showed.
+			shown = make([]bool, screen.Dx()*screen.Dy())
+		}
+		for y := range screen.Dy() {
+			row := f.Pix[y*f.Stride:][:screen.Dx()]
+			for x, idx := range row {
+				if idx != palette.TransparentIndex {
+					shown[y*screen.Dx()+x] = true
+				}
+			}
+		}
+	}
+	return disposals
+}
+
+// clearsShown reports whether f, which covers the screen, is transparent
+// where shown, the opaque pixels of the screen before it, or all of them
+// when nil, is not.
+func clearsShown(f *image.Paletted, shown []bool) bool {
+	w := f.Rect.Dx()
+	for y := range f.Rect.Dy() {
+		row := f.Pix[y*f.Stride:][:w]
+		if shown == nil {
+			if bytes.IndexByte(row, palette.TransparentIndex) >= 0 {
+				return true
+			}
+			continue
+		}
+		for x, idx := range row {
+			if idx == palette.TransparentIndex && shown[y*w+x] {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // applyPlanToCanvas updates the simulated canvas after plan. DisposalPrevious

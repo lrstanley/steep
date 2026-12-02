@@ -449,7 +449,8 @@ func TestVideoColors(t *testing.T) {
 }
 
 // TestVideoCanvasFollowsFirstFrame covers frames that change size: each is
-// drawn at the top left of the first frame's canvas and the rest padded.
+// centered on the first frame's canvas, scaled down to fit when larger, and
+// the rest filled with the background.
 func TestVideoCanvasFollowsFirstFrame(t *testing.T) {
 	t.Parallel()
 	info := requireVideo(t, FormatMP4)
@@ -463,8 +464,8 @@ func TestVideoCanvasFollowsFirstFrame(t *testing.T) {
 	half := color.NRGBA{B: 0xff, A: 0x80}
 	frames := []image.Image{
 		solidNRGBA(32, 32, red),
-		solidNRGBA(16, 16, red), // padded with white
-		solidNRGBA(48, 48, red), // cropped
+		solidNRGBA(16, 16, red), // centered on white
+		solidNRGBA(64, 48, red), // scaled down to 32x24, and centered
 		solidNRGBA(32, 32, half),
 		image.NewGray(image.Rect(0, 0, 32, 32)),
 	}
@@ -490,9 +491,12 @@ func TestVideoCanvasFollowsFirstFrame(t *testing.T) {
 		frame, x, y int
 		want        color.NRGBA
 	}{
-		{1, 4, 4, red},
+		{1, 16, 16, red},
+		{1, 4, 4, color.NRGBA{R: 0xff, G: 0xff, B: 0xff, A: 0xff}},
 		{1, 28, 28, color.NRGBA{R: 0xff, G: 0xff, B: 0xff, A: 0xff}},
-		{2, 28, 28, red},
+		{2, 2, 16, red},
+		{2, 16, 1, color.NRGBA{R: 0xff, G: 0xff, B: 0xff, A: 0xff}},
+		{2, 16, 30, color.NRGBA{R: 0xff, G: 0xff, B: 0xff, A: 0xff}},
 		{3, 16, 16, color.NRGBA{R: 0x7f, G: 0x7f, B: 0xff, A: 0xff}},
 		{4, 16, 16, color.NRGBA{A: 0xff}},
 	} {
