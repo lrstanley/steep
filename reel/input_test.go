@@ -326,6 +326,53 @@ func TestSessionWheel(t *testing.T) {
 	})
 }
 
+// TestPacer checks that a call's pauses are timed by deadline: sends that
+// take time come out of the pauses rather than adding to them, and a call
+// that falls far behind starts over from where it is rather than bursting.
+func TestPacer(t *testing.T) {
+	t.Parallel()
+	const delay = 50 * time.Millisecond
+	// A fake clock, which sleeping and sending move on.
+	var now time.Time
+	var slept time.Duration
+	clock := func() time.Time { return now }
+	sleep := func(d time.Duration) { now, slept = now.Add(d), slept+d }
+	// steps sends n steps that each take send, and returns when each was
+	// sent, from the first.
+	steps := func(p *pacer, n int, send func(i int) time.Duration) []time.Duration {
+		start := now
+		var at []time.Duration
+		for i := range n {
+			at = append(at, now.Sub(start))
+			now = now.Add(send(i))
+			p.pause()
+		}
+		return at
+	}
+
+	// Each send takes 20ms, which comes out of the 50ms pauses.
+	got := steps(newPacer(delay, clock, sleep), 4, func(int) time.Duration { return 20 * time.Millisecond })
+	if want := []time.Duration{0, 50 * ms, 100 * ms, 150 * ms}; !slices.Equal(got, want) {
+		t.Errorf("slow sends at %v, want %v", got, want)
+	}
+
+	// A send that leaves the call 100ms behind is caught up on, by sending the
+	// steps due by then at once. One that leaves it a second behind starts
+	// over, with a full pause after it.
+	late := map[int]time.Duration{1: 150 * ms, 3: time.Second}
+	got = steps(newPacer(delay, clock, sleep), 6, func(i int) time.Duration { return late[i] })
+	if want := []time.Duration{0, 50 * ms, 200 * ms, 200 * ms, 1250 * ms, 1300 * ms}; !slices.Equal(got, want) {
+		t.Errorf("late sends at %v, want %v", got, want)
+	}
+
+	// No delay, no pauses.
+	slept = 0
+	steps(newPacer(0, clock, sleep), 3, func(int) time.Duration { return ms })
+	if slept != 0 {
+		t.Errorf("slept %v with no delay", slept)
+	}
+}
+
 func TestNewInputConfig(t *testing.T) {
 	t.Parallel()
 	tests := map[string]struct {

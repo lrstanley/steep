@@ -50,8 +50,12 @@ func NewInputConfig(opts ...InputOption) InputConfig {
 
 // Delay pauses for d after each key press, click, drag step, or wheel turn of
 // the call, instead of the [WithTypingDelay] delay (for keys) or none (for
-// the mouse). Zero or less sends the input with no pause. The pause is a
-// [time.Sleep].
+// the mouse). Zero or less sends the input with no pause. The pauses are
+// timed from when the call starts, so each press is sent d after the one
+// before was due, and the time sending takes does not add to them. A call
+// that falls more than 250ms behind, such as on a busy host, goes on with
+// a full pause from where it is, rather than sending what it is behind on
+// at once.
 func Delay(d time.Duration) InputOption {
 	return func(cfg *InputConfig) { cfg.Delay, cfg.DelaySet = d, true }
 }
@@ -73,10 +77,50 @@ func newInputConfig(d time.Duration, opts []InputOption) InputConfig {
 	return cfg
 }
 
-// pause sleeps for the call's delay, if any.
-func (cfg InputConfig) pause() {
-	if cfg.Delay > 0 {
-		time.Sleep(cfg.Delay)
+// maxInputLag is how far behind its pauses a call's input may fall before
+// its [pacer] starts over from where it is.
+const maxInputLag = 250 * time.Millisecond
+
+// pacer times the pauses of one call's input (see [Delay]) by deadline:
+// each step is due delay after the one before was due, so the time sending
+// takes, and the host's lag waking from a sleep, do not add up over the
+// call. A step more than maxInputLag late is due delay after now instead,
+// rather than sent at once with the others it is behind on.
+type pacer struct {
+	delay time.Duration
+	// next is when the step after the one just sent is due.
+	next time.Time
+	// now and sleep are time.Now and time.Sleep, but in tests.
+	now   func() time.Time
+	sleep func(time.Duration)
+}
+
+// pacer returns the pacer of a call with cfg, its first step due now.
+func (cfg InputConfig) pacer() *pacer {
+	return newPacer(cfg.Delay, time.Now, time.Sleep)
+}
+
+func newPacer(delay time.Duration, now func() time.Time, sleep func(time.Duration)) *pacer {
+	p := &pacer{delay: delay, now: now, sleep: sleep}
+	if delay > 0 {
+		p.next = now()
+	}
+	return p
+}
+
+// pause waits, after a step is sent, until the next one is due. It does
+// nothing without a delay.
+func (p *pacer) pause() {
+	if p.delay <= 0 {
+		return
+	}
+	now := p.now()
+	p.next = p.next.Add(p.delay)
+	if now.Sub(p.next) > maxInputLag {
+		p.next = now.Add(p.delay)
+	}
+	if d := p.next.Sub(now); d > 0 {
+		p.sleep(d)
 	}
 }
 
@@ -117,11 +161,12 @@ func (s *Session) Type(text string, opts ...InputOption) error {
 	if cfg.Delay <= 0 {
 		return s.send(func() ([]byte, error) { return s.encodeText(text) }, true)
 	}
+	pace := cfg.pacer()
 	for _, r := range text {
 		if err := s.send(func() ([]byte, error) { return s.encodeText(string(r)) }, true); err != nil {
 			return err
 		}
-		cfg.pause()
+		pace.pause()
 	}
 	return nil
 }
@@ -154,6 +199,7 @@ func (s *Session) Key(name string, opts ...InputOption) error {
 		return err
 	}
 	cfg := newInputConfig(s.typingDelay, opts)
+	pace := cfg.pacer()
 	for range cfg.Repeat {
 		err = s.send(func() ([]byte, error) {
 			data, eerr := s.term.EncodeKey(key)
@@ -165,7 +211,7 @@ func (s *Session) Key(name string, opts ...InputOption) error {
 		if err != nil {
 			return err
 		}
-		cfg.pause()
+		pace.pause()
 	}
 	return nil
 }
@@ -191,6 +237,7 @@ func (s *Session) Mouse(action vt.MouseAction, button vt.MouseButton, x, y int) 
 // clicks that many times, such as 2 for a double click.
 func (s *Session) Click(button vt.MouseButton, x, y int, opts ...InputOption) error {
 	cfg := newInputConfig(0, opts)
+	pace := cfg.pacer()
 	for range cfg.Repeat {
 		if err := s.Mouse(vt.MousePress, button, x, y); err != nil {
 			return err
@@ -198,7 +245,7 @@ func (s *Session) Click(button vt.MouseButton, x, y int, opts ...InputOption) er
 		if err := s.Mouse(vt.MouseRelease, button, x, y); err != nil {
 			return err
 		}
-		cfg.pause()
+		pace.pause()
 	}
 	return nil
 }
@@ -213,11 +260,12 @@ func (s *Session) Drag(button vt.MouseButton, from, to image.Point, opts ...Inpu
 	if err := s.Mouse(vt.MousePress, button, from.X, from.Y); err != nil {
 		return err
 	}
+	pace := cfg.pacer()
 	for _, p := range DragPath(from, to) {
 		if err := s.Mouse(vt.MouseMotion, button, p.X, p.Y); err != nil {
 			return err
 		}
-		cfg.pause()
+		pace.pause()
 	}
 	return s.Mouse(vt.MouseRelease, button, to.X, to.Y)
 }
@@ -237,11 +285,12 @@ func (s *Session) Wheel(button vt.MouseButton, x, y int, opts ...InputOption) er
 		return fmt.Errorf("reel: mouse button %d is not a wheel button", button)
 	}
 	cfg := newInputConfig(0, opts)
+	pace := cfg.pacer()
 	for range cfg.Repeat {
 		if err := s.Mouse(vt.MousePress, button, x, y); err != nil {
 			return err
 		}
-		cfg.pause()
+		pace.pause()
 	}
 	return nil
 }

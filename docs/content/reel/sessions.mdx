@@ -27,7 +27,7 @@ A program writes output with `s.Write` and reads input with `s.Read`, which make
 | `Wheel(button, x, y, opts...)` | A turn of the mouse wheel at a cell, as a press of a wheel button |
 | `Mouse(action, button, x, y)` | A single mouse event, if the program asked for them |
 
-Keys are encoded for the keyboard mode the program set. `reel.Delay` pauses after each key press, click, drag step, or wheel turn, and `reel.Repeat` repeats a key, text, click, or wheel turn.
+Keys are encoded for the keyboard mode the program set. `reel.Delay` pauses after each key press, click, drag step, or wheel turn, and `reel.Repeat` repeats a key, text, click, or wheel turn. The pauses are timed from when the call starts, so a slow host doesn't stretch a long `Type`: each key is sent when it's due, and one that falls more than 250ms behind goes on from where it is.
 
 ## The terminal
 

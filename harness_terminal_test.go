@@ -446,13 +446,15 @@ func inputEvents(h *Harness) []reel.Input {
 	return inputs
 }
 
-// assertInputGaps checks that each input came at least d after the one
-// before.
+// assertInputGaps checks that inputs are paced at least d apart. Pauses are
+// timed by deadline (see [reel.Delay]), so an input sent late may be
+// followed sooner, but none comes before it is due: i times d after the
+// first, within the millisecond the timeline rounds offsets to.
 func assertInputGaps(t *testing.T, inputs []reel.Input, d time.Duration) {
 	t.Helper()
 	for i := 1; i < len(inputs); i++ {
-		if gap := inputs[i].At() - inputs[i-1].At(); gap < d {
-			t.Fatalf("input %d came %v after the one before, want at least %v", i, gap, d)
+		if since, due := inputs[i].At()-inputs[0].At(), time.Duration(i)*d-time.Millisecond; since < due {
+			t.Fatalf("input %d came %v after the first, want at least %v", i, since, due)
 		}
 	}
 }
