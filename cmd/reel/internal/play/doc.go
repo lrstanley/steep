@@ -81,10 +81,11 @@
 //
 //   - Resize <columns> <rows> (reel): resizes the terminal, and the shell's
 //     pseudo-terminal, which gets a SIGWINCH (see [reel.Session.Resize]).
-//     Each Screenshot is the size of the terminal then. A GIF or video has
-//     one size for all its frames: a video's first frame's, and a GIF's
-//     last's, with frames of another size drawn at the top left, cropped
-//     or padded. The size is held to the cells of [reel.Limits].
+//     Each Screenshot is the size of the terminal then. A GIF or video
+//     keeps the size the tape starts at for all its frames, with a smaller
+//     terminal centered on it and a larger one drawn with smaller text to
+//     fit (see [render.Renderer.SetCanvas]). The size is held to the cells
+//     of [reel.Limits].
 //
 //   - Sleep <time>: waits.
 //

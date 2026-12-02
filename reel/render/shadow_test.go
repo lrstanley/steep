@@ -96,7 +96,7 @@ func TestShadowBackdropCached(t *testing.T) {
 	}
 
 	if d = MustNew(WithMargin(8), WithBackdrop(Solid(color.Black))); func() bool {
-		backdrop, margin := d.backdropFor(image.Pt(40, 40))
+		backdrop, margin := d.backdropFor(image.Pt(40, 40), image.Rect(8, 8, 32, 32))
 		return backdrop != nil || margin != nil
 	}() {
 		t.Error("a one-color backdrop without a shadow has an image")

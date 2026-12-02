@@ -119,6 +119,9 @@ func (d *Renderer) populateRenderFrame(f *renderFrame, origin image.Point, scr v
 	f.chromeBounds = f.windowBounds
 	f.chromeBounds.Max.Y = f.chromeBounds.Min.Y + d.chromeHeight()
 	f.gridBounds = l.Grid.Add(origin)
+	if d.canvas != (image.Point{}) {
+		d.placeFrame(f, origin)
+	}
 	f.scrollbarBounds = image.Rectangle{}
 	if d.opts.Scrollbar {
 		f.scrollbarBounds = image.Rect(
@@ -143,8 +146,23 @@ func (d *Renderer) populateRenderFrame(f *renderFrame, origin image.Point, scr v
 	f.palette = d.palette
 	f.boxThicknessOverride = d.boxThicknessOverride
 	f.opts = d.opts
-	f.backdrop, f.margin = d.backdropFor(f.imageBounds.Size())
+	f.backdrop, f.margin = d.backdropFor(f.imageBounds.Size(), f.windowBounds.Sub(origin))
 	f.backdropColor = d.backdropColor()
+}
+
+// placeFrame moves what f lays out for the screen's own image to where
+// [Renderer.place] puts that image on the canvas, and makes f's image the
+// canvas, as of origin.
+func (d *Renderer) placeFrame(f *renderFrame, origin image.Point) {
+	size := f.imageBounds.Size()
+	if size == d.canvas || size.X > d.canvas.X || size.Y > d.canvas.Y {
+		return
+	}
+	at := d.canvas.Sub(size).Div(2)
+	f.imageBounds = image.Rectangle{Min: origin, Max: origin.Add(d.canvas)}
+	f.windowBounds = f.windowBounds.Add(at)
+	f.chromeBounds = f.chromeBounds.Add(at)
+	f.gridBounds = f.gridBounds.Add(at)
 }
 
 func (f *renderFrame) cellBounds(x, y int) image.Rectangle {

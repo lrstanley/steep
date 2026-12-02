@@ -112,7 +112,8 @@ func bufferClean(b *vt.Buffer) bool {
 // drawBounds is the origin-zero image rectangle Draw paints. It matches
 // populateRenderFrame with a zero origin.
 func (d *Renderer) drawBounds(screen image.Rectangle) image.Rectangle {
-	return d.layout(screen.Dx(), screen.Dy()).Image
+	l := d.place(screen.Dx(), screen.Dy())
+	return l.Image
 }
 
 // currentSnap is the frameSnap of a screen of bounds drawn with st at at.

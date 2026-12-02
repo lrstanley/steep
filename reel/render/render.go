@@ -52,14 +52,20 @@ func (l Layout) CellRect(x, y int) image.Rectangle {
 }
 
 // Layout returns the layout of an image of a cols by rows screen. It depends
-// only on the size and the renderer's options, not on the screen or state.
+// only on the size, the renderer's options, and its canvas (see
+// [Renderer.SetCanvas]), not on the screen or state.
 func (d *Renderer) Layout(cols, rows int) Layout {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	return d.layout(cols, rows)
+	if c := d.fitted(cols, rows); c != nil {
+		return c.Layout(cols, rows)
+	}
+	l := d.place(cols, rows)
+	return l
 }
 
-// layout is [Renderer.Layout] without the lock.
+// layout is [Renderer.Layout] without the lock or the canvas: the screen's
+// own image.
 func (d *Renderer) layout(cols, rows int) Layout {
 	cell := d.metrics.CellSize()
 	margin, padding, chrome := d.opts.Margin.Int(), d.opts.Padding.Int(), d.chromeHeight()
@@ -134,6 +140,13 @@ func (d *Renderer) Repaint(dst *image.NRGBA, scr vt.Screen, st vt.State, from, a
 	d.ensureOpen()
 	if dst == nil {
 		panic("render: nil destination image")
+	}
+	// Without a canvas, nothing more is asked of scr.
+	if d.canvas != (image.Point{}) {
+		if c := d.fitted(scr.Bounds().Dx(), scr.Bounds().Dy()); c != nil {
+			c.Repaint(dst, scr, st, from, at)
+			return
+		}
 	}
 	f := d.borrowRenderFrame(dst.Rect.Min, scr, st, at)
 	defer releaseRenderFrame(f)

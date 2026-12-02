@@ -236,7 +236,13 @@ type Context struct {
 	// lacks is reported the same way.
 	Live bool
 	// Rasterizer draws the terminal frames; Layout is its layout for the
-	// timeline's starting size.
+	// timeline's starting size. Every frame is the size of Layout.Image
+	// through a [Resize]: a [render.Renderer] draws a terminal of another
+	// size centered on it, with smaller text when larger (see
+	// [render.Renderer.SetCanvas]), and Rasterizer.Layout for the frame's
+	// size says where. Frames another Rasterizer draws at another size are
+	// placed the same way by the GIF and video sinks, after the effects.
+	// Stills are the size of the terminal when they are taken.
 	Rasterizer Rasterizer
 	Layout     render.Layout
 	// Render is the options terminal frames are drawn with, including the

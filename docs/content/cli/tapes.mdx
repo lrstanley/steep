@@ -104,7 +104,7 @@ Screenshot narrow.png
 Resize 80 24
 ```
 
-Each `Screenshot` is the size of the terminal when it's taken. A GIF or video has one size for all its frames, though: a video takes its first frame's, and a GIF its last's. Frames of another size are drawn at the top left, and cropped or padded. To keep every frame whole, resize no larger than the size the tape starts at, and back to it before the end. The size is held to [`--max-cells`](/cli/tapes#tapes-you-didnt-write), as the starting one is.
+A GIF or video keeps the size the tape starts at for every frame, as a screen recording keeps the size of the screen. A smaller terminal is drawn in the middle of it, as a window resized on a desktop would be, with the margin, backdrop, and shadow of your [look](/cli/appearance) around it, or transparency where the look has no backdrop. A larger one is drawn with smaller text, so all of it fits. Each `Screenshot` is the size of the terminal when it's taken. The size is held to [`--max-cells`](/cli/tapes#tapes-you-didnt-write), as the starting one is.
 
 ## Marks
 

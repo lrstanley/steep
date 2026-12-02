@@ -108,6 +108,8 @@ reel.Profile{
 }
 ```
 
+A recording keeps the size the terminal starts at for every frame, through a `Resize`. A smaller terminal is drawn in the middle, with the backdrop, margin, and shadow filling the rest, as a window resized on a desktop would be. A larger one is drawn with smaller text, so all of it fits, and centered the same way. Stills are the size of the terminal when they're taken. `Renderer.SetCanvas` does this for any renderer of your own, and `Renderer.Layout` then says where each size is drawn.
+
 ### Cells
 
 The renderer has more options for the grid itself: `WithCellWidth`, `WithCellHeight`, `WithCursorHeight`, `WithCursorThickness`, `WithFontBaseline`, `WithUnderlinePosition`, `WithUnderlineThickness`, `WithStrikethroughPosition`, `WithStrikethroughThickness`, `WithBoxThickness`, `WithFaintFactor`, `WithCursorBlinkSpeed`, `WithIconHeight`, and `WithIconHeightSingle`. See [`reel/render`](https://pkg.go.dev/getsteep.dev/steep/reel/render).

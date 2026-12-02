@@ -95,6 +95,18 @@ type recorder struct {
 	src, view *Timeline
 	// stills is set when there are both stills and still-capable effects.
 	stills *stillChain
+	// canvas, when rast takes one, is set to canvasSize, the image of the
+	// timeline's starting size, while recording, so every frame is that
+	// size whatever the terminal's (see [render.Renderer.SetCanvas]). Stills
+	// are drawn without it.
+	canvas     canvasSetter
+	canvasSize image.Point
+}
+
+// canvasSetter is a [Rasterizer] that can draw every screen into an image
+// of one size, as [render.Renderer.SetCanvas] does.
+type canvasSetter interface {
+	SetCanvas(size image.Point)
 }
 
 // recording draws the recording outputs of one frame rate: the effects,
@@ -246,8 +258,23 @@ func (r *recorder) open(ctx context.Context, rt *vt.Runtime, tl *Timeline, live 
 	}
 	if len(r.recs) > 0 {
 		r.replay.frame = r.record
+		if c, ok := r.rast.(canvasSetter); ok {
+			r.canvas, r.canvasSize = c, layout.Image.Size()
+			c.SetCanvas(r.canvasSize)
+		}
 	}
 	return nil
+}
+
+// ownSize runs fn with the rasterizer drawing each screen at its own size,
+// as a still is, rather than on the recording's canvas.
+func (r *recorder) ownSize(fn func() error) error {
+	if r.canvas == nil {
+		return fn()
+	}
+	r.canvas.SetCanvas(image.Point{})
+	defer r.canvas.SetCanvas(r.canvasSize)
+	return fn()
 }
 
 // record draws cf as the newest frame of each recording. The first draws
@@ -404,7 +431,11 @@ func (r *recorder) still(m Mark) error {
 	if len(sinks) == 0 {
 		return nil
 	}
-	f, err := r.drawCurrent(m.At())
+	var f Frame
+	err := r.ownSize(func() (err error) {
+		f, err = r.drawCurrent(m.At())
+		return err
+	})
 	if err != nil {
 		return err
 	}
@@ -438,7 +469,12 @@ func (r *recorder) writeHeld(at time.Duration, all bool) error {
 	for len(sr.held) > 0 && (all || sr.held[0].frame.At+sr.span < at) {
 		h := sr.held[0]
 		sr.held = sr.held[1:]
-		f, ok := runAlone(sr.stages, h.frame)
+		var f Frame
+		var ok bool
+		_ = r.ownSize(func() error {
+			f, ok = runAlone(sr.stages, h.frame)
+			return nil
+		})
 		if !ok {
 			return fmt.Errorf("reel: the still effects dropped the still at mark %q", h.label)
 		}
@@ -585,6 +621,10 @@ func (r *recorder) release() error {
 	if r.replay != nil {
 		errs = append(errs, r.replay.close())
 		r.replay = nil
+	}
+	if r.canvas != nil {
+		r.canvas.SetCanvas(image.Point{})
+		r.canvas = nil
 	}
 	if r.closeRast {
 		errs = append(errs, r.rast.Close())

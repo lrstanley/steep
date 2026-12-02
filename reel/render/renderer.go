@@ -54,10 +54,12 @@ type Renderer struct {
 	progressRow []uint8
 	// backdropRamp is the gradient of a [LinearGradient] backdrop, mixed.
 	backdropRamp []color.NRGBA
-	// backdrop and margin are the backdrop, and the backdrop with the
-	// shadow over it, of the size of margin, once built (see
+	// backdrop is the backdrop of an image of backdropSize, and margin is
+	// it with the shadow of a window at marginWin over it, once built (see
 	// [Renderer.backdropFor]).
 	backdrop, margin *image.NRGBA
+	backdropSize     image.Point
+	marginWin        image.Rectangle
 	// translucent is whether the window can be drawn with translucent
 	// pixels, through which the backdrop shows: by [WithBackgroundOpacity],
 	// or by a translucent color of the palette.
@@ -77,6 +79,12 @@ type Renderer struct {
 	frameImages bool
 	// images keeps scaled Kitty graphics between frames.
 	images imageCache
+
+	// canvas is the size of the image every screen is drawn into, or zero
+	// for each its own (see [Renderer.SetCanvas]), and fit draws the screens
+	// too large for it.
+	canvas image.Point
+	fit    fitCache
 }
 
 // rendererStatus is what program status drawing keeps between frames: the
@@ -145,11 +153,12 @@ func (d *Renderer) Metrics() Metrics {
 }
 
 // Draw draws scr with st, as of offset at into the timeline, into dst at
-// dst.Rect.Min. It fills the [Layout.Image] of scr's size there, and leaves
-// the rest of dst alone. It panics when dst is smaller than that; allocate
-// one with [Renderer.Layout] to fit. The time-driven parts of the image, such
-// as a blinking cursor or an indeterminate progress bar, take their phase
-// from at.
+// dst.Rect.Min. It fills the [Layout.Image] of scr's size there, which is
+// the canvas with one (see [Renderer.SetCanvas]), and leaves the rest of dst
+// alone. It panics when dst is smaller than that; allocate one with
+// [Renderer.Layout] to fit. The time-driven parts of the image, such as a
+// blinking cursor or an indeterminate progress bar, take their phase from
+// at.
 //
 // The renderer keeps the image it drew last, and repaints only what changed
 // since, from the screen's dirty rows, the state, and at, before copying it
@@ -166,7 +175,14 @@ func (d *Renderer) Draw(dst *image.NRGBA, scr vt.Screen, st vt.State, at time.Du
 	if scr == nil {
 		panic("render: nil screen")
 	}
-	if size := d.layout(scr.Bounds().Dx(), scr.Bounds().Dy()).Image.Size(); dst.Rect.Dx() < size.X || dst.Rect.Dy() < size.Y {
+	// Without a canvas, nothing more is asked of scr.
+	if d.canvas != (image.Point{}) {
+		if c := d.fitted(scr.Bounds().Dx(), scr.Bounds().Dy()); c != nil {
+			c.Draw(dst, scr, st, at)
+			return
+		}
+	}
+	if l := d.place(scr.Bounds().Dx(), scr.Bounds().Dy()); dst.Rect.Dx() < l.Image.Dx() || dst.Rect.Dy() < l.Image.Dy() {
 		panic("render: destination image too small")
 	}
 	d.paint(scr, st, at)
@@ -204,7 +220,7 @@ func (d *Renderer) Close() error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 
-	err := errors.Join(d.fonts.Close(), d.chromeCtx.fonts.Close())
+	err := errors.Join(d.fonts.Close(), d.chromeCtx.fonts.Close(), d.closeFitted())
 	d.fonts = nil
 	d.chromeCtx = chromeText{}
 	d.frame = nil
@@ -258,5 +274,6 @@ func (d *Renderer) buildRenderer() error {
 		d.backdropRamp = gradientRamp(d.opts.Backdrop.Colors)
 	}
 	d.backdrop, d.margin, d.window = nil, nil, nil
+	d.backdropSize = image.Point{}
 	return nil
 }

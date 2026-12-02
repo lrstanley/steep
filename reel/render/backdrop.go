@@ -91,20 +91,53 @@ func (d *Renderer) backdropColor() color.NRGBA {
 }
 
 // backdropFor returns the backdrop of an image of size, and the margin: the
-// backdrop with the shadow over it, which is what shows outside the window.
-// They are built on first use for a size, and kept until the size changes.
-// backdrop is nil when the backdrop is [Renderer.backdropColor], and margin
-// is nil when it is that too, with no shadow.
-func (d *Renderer) backdropFor(size image.Point) (backdrop, margin *image.NRGBA) {
+// backdrop with the shadow of a window at win over it, which is what shows
+// outside the window. The backdrop is built on first use for a size, and the
+// margin for a size and window, and each is kept until they change. backdrop
+// is nil when the backdrop is [Renderer.backdropColor], and margin is nil
+// when it is that too, with no shadow.
+func (d *Renderer) backdropFor(size image.Point, win image.Rectangle) (backdrop, margin *image.NRGBA) {
+	if d.margin != nil && d.margin.Rect.Size() == size && d.marginWin == win {
+		return d.backdrop, d.margin
+	}
+	return d.buildMargin(size, win)
+}
+
+// buildMargin builds what [Renderer.backdropFor] returns when it has not
+// kept it.
+func (d *Renderer) buildMargin(size image.Point, win image.Rectangle) (backdrop, margin *image.NRGBA) {
 	// The shadow shows in the margin, and past the rounded corners.
 	shadow := d.opts.Shadow.Color.A > 0 && (d.opts.Margin.Int() > 0 || d.opts.BorderRadius.Int() > 0)
 	if d.backdropRamp == nil && d.opts.Backdrop.Image == nil && !shadow {
 		return nil, nil
 	}
-	if d.margin != nil && d.margin.Rect.Size() == size {
-		return d.backdrop, d.margin
-	}
+	backdrop = d.backdropOf(size)
 	d.window = nil
+	margin = backdrop
+	if shadow {
+		rect := image.Rectangle{Max: size}
+		if margin = d.margin; margin == nil || margin == backdrop || margin.Rect != rect {
+			margin = image.NewNRGBA(rect)
+		}
+		if backdrop != nil {
+			copy(margin.Pix, backdrop.Pix)
+		} else {
+			idraw.Fill(margin, rect, d.backdropColor())
+		}
+		drawShadow(margin, win, d.opts.BorderRadius.Int(), d.opts.Shadow)
+	}
+	d.margin, d.marginWin = margin, win
+	return backdrop, margin
+}
+
+// backdropOf returns the backdrop of an image of size, or nil when it is
+// [Renderer.backdropColor], building it on first use for a size. A new one
+// drops the margin built over the old (see [Renderer.backdropFor]).
+func (d *Renderer) backdropOf(size image.Point) *image.NRGBA {
+	if d.backdropSize == size {
+		return d.backdrop
+	}
+	var backdrop *image.NRGBA
 	rect := image.Rectangle{Max: size}
 	switch {
 	case d.opts.Backdrop.Image != nil:
@@ -118,19 +151,10 @@ func (d *Renderer) backdropFor(size image.Point) (backdrop, margin *image.NRGBA)
 			}
 		}
 	}
-	margin = backdrop
-	if shadow {
-		margin = image.NewNRGBA(rect)
-		if backdrop != nil {
-			copy(margin.Pix, backdrop.Pix)
-		} else {
-			idraw.Fill(margin, rect, d.backdropColor())
-		}
-		drawShadow(margin, rect.Inset(d.opts.Margin.Int()), d.opts.BorderRadius.Int(), d.opts.Shadow)
-	}
-	d.backdrop, d.margin = backdrop, margin
+	d.backdrop, d.backdropSize = backdrop, size
 	d.backdropOpaque = backdrop != nil && backdrop.Opaque()
-	return backdrop, margin
+	d.margin, d.window = nil, nil
+	return backdrop
 }
 
 // coverImage returns img scaled to cover r and centered on it.
@@ -230,7 +254,10 @@ func (d *Renderer) Underlay(dst *image.NRGBA, r image.Rectangle) {
 	if dst == nil {
 		panic("render: nil destination image")
 	}
-	backdrop, _ := d.backdropFor(dst.Rect.Size())
+	var backdrop *image.NRGBA
+	if d.backdropRamp != nil || d.opts.Backdrop.Image != nil {
+		backdrop = d.backdropOf(dst.Rect.Size())
+	}
 	underlay(dst, r, dst.Rect.Min, backdrop, d.backdropColor())
 }
 

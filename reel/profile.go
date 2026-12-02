@@ -28,13 +28,14 @@ type Profile struct {
 	// Fit, if set, fits frames within X by Y pixels by choosing the render
 	// scale (see [render.FitScale]), so text stays sharp rather than the
 	// image being resized; one direction may come out smaller. An X or Y of 0
-	// sets no limit in that direction. A [Resize] to a larger terminal still
-	// grows the frames. [render.WithScale] in Render, or a Rasterizer, is an
-	// error.
+	// sets no limit in that direction. It fits the terminal's starting size,
+	// which every frame keeps through a [Resize] (see [Context.Layout]).
+	// [render.WithScale] in Render, or a Rasterizer, is an error.
 	Fit image.Point
 	// Rasterizer, if set, draws frames instead of a renderer built from
 	// Render. It is not closed, and each recording uses it from one
-	// goroutine.
+	// goroutine. A [render.Renderer] has its canvas set while it records
+	// (see [render.Renderer.SetCanvas]), and cleared after.
 	Rasterizer Rasterizer
 	// Encode configures every frame output (see the sink package).
 	Encode []sink.Option
