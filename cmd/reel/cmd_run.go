@@ -48,7 +48,7 @@ type RunCmd struct {
 	TapeFlags   `embed:""`
 	RenderFlags `embed:""`
 
-	Tapes []string `arg:"" type:"existingfile" placeholder:"TAPE" help:"Tapes to run, in order."`
+	Tapes []string `arg:"" placeholder:"TAPE" help:"Tapes to run, in order."`
 }
 
 // Run runs each tape, and stops at the first that fails.
@@ -97,12 +97,41 @@ func (c *RunCmd) run(ctx context.Context, path string) error {
 		return err
 	}
 	for _, f := range res.Profile.Outputs {
-		if p, expandErr := reel.ExpandPath(f.Path, vars); expandErr == nil {
-			f.Path = p // Outputs of marks keep their {mark}.
+		for _, p := range writtenPaths(f, vars) {
+			fmt.Fprintf(os.Stderr, "%s: wrote %s\n", path, p)
 		}
-		fmt.Fprintf(os.Stderr, "%s: wrote %s\n", path, f.Path)
 	}
 	return nil
+}
+
+// writtenPaths are the files output f was written to: one per mark for an
+// output of marks, such as a tape's Screenshots, with each label written as
+// reel writes it for {mark}. An output with MarkMatch keeps its {mark}, as
+// which marks it matched is not known here.
+func writtenPaths(f reel.File, vars map[string]string) []string {
+	if len(f.Marks) == 0 || len(f.MarkMatch) > 0 {
+		if p, err := reel.ExpandPath(f.Path, vars); err == nil {
+			return []string{p}
+		}
+		return []string{f.Path}
+	}
+	paths := make([]string, 0, len(f.Marks))
+	markVars := maps.Clone(vars)
+	for _, label := range f.Marks {
+		// As reel replaces the characters Windows doesn't allow in a name.
+		markVars["mark"] = strings.Map(func(r rune) rune {
+			if r < ' ' || strings.ContainsRune(`<>:"|?*`, r) {
+				return '-'
+			}
+			return r
+		}, label)
+		p, err := reel.ExpandPath(f.Path, markVars)
+		if err != nil {
+			p = f.Path
+		}
+		paths = append(paths, p)
+	}
+	return paths
 }
 
 // tapeVars returns vars with {tape}, the tape's file name without its

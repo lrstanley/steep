@@ -8,6 +8,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -170,6 +171,26 @@ func TestParseCommas(t *testing.T) {
 	} {
 		if len(got) != 1 {
 			t.Errorf("--%s = %q, want one value", name, got)
+		}
+	}
+}
+
+// TestWrittenPaths checks that reel run names each file an output wrote,
+// such as each Screenshot, not the {mark} pattern.
+func TestWrittenPaths(t *testing.T) {
+	t.Parallel()
+	vars := map[string]string{"tape": "demo"}
+	tests := []struct {
+		f    reel.File
+		want []string
+	}{
+		{reel.File{Path: "{tape}.gif"}, []string{"demo.gif"}},
+		{reel.File{Path: "shots/{mark}.png", Marks: []string{"start", "input:1"}}, []string{"shots/start.png", "shots/input-1.png"}},
+		{reel.File{Path: "{mark}.png", MarkMatch: []string{"step:*"}}, []string{"{mark}.png"}},
+	}
+	for _, tt := range tests {
+		if got := writtenPaths(tt.f, vars); !slices.Equal(got, tt.want) {
+			t.Errorf("writtenPaths(%+v) = %q, want %q", tt.f, got, tt.want)
 		}
 	}
 }
