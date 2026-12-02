@@ -5,9 +5,12 @@
 package sink
 
 import (
+	"context"
 	"image"
 	"image/color"
 	"image/draw"
+	"io"
+	"os"
 	"testing"
 	"time"
 
@@ -245,4 +248,91 @@ func BenchmarkGIFAddFrameDense(b *testing.B) {
 			b.Fatal(err)
 		}
 	}
+}
+
+// discardDriver is a [Driver] that encodes nothing, so a benchmark times
+// only what [VideoEncoder] does with each frame.
+type discardDriver struct{}
+
+func (discardDriver) Check(Format, VideoConfig) error { return nil }
+
+func (discardDriver) Start(context.Context, *os.File, Format, image.Point, VideoConfig) (Job, error) {
+	return discardJob{}, nil
+}
+
+type discardJob struct{}
+
+func (discardJob) WriteFrame(*image.NRGBA, time.Duration) error { return nil }
+func (discardJob) Close() error                                 { return nil }
+func (discardJob) Abort()                                       {}
+
+// benchmarkWriteFrames writes frames to s in turn, each for a frame of 30
+// FPS.
+func benchmarkWriteFrames(b *testing.B, s Sink, frames ...image.Image) {
+	b.Helper()
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; b.Loop(); i++ {
+		if err := s.WriteFrame(Frame{Image: frames[i%len(frames)], Delay: time.Second / 30}); err != nil {
+			b.Fatal(err)
+		}
+	}
+	b.StopTimer()
+	if err := s.Discard(); err != nil {
+		b.Fatal(err)
+	}
+}
+
+// resizedFrames are terminal frames of the size of [testutil.TerminalFrame],
+// then smaller, then larger.
+func resizedFrames() []image.Image {
+	full := testutil.TerminalFrame(0)
+	size := full.Rect.Size()
+	small := testutil.ToNRGBA(full.SubImage(image.Rect(0, 0, size.X*2/3, size.Y*2/3)))
+	large := image.NewNRGBA(image.Rect(0, 0, size.X*5/4, size.Y*5/4))
+	draw.Draw(large, full.Rect, testutil.TerminalFrame(1), image.Point{}, draw.Src)
+	return []image.Image{full, small, large}
+}
+
+func BenchmarkVideoWriteFrame(b *testing.B) {
+	for _, tc := range []struct {
+		name   string
+		format Format
+	}{{"mp4", FormatMP4}, {"webp", FormatWebP}} {
+		b.Run(tc.name, func(b *testing.B) {
+			s, err := NewVideo(io.Discard, tc.format, WithDrivers(discardDriver{}))
+			if err != nil {
+				b.Fatal(err)
+			}
+			benchmarkWriteFrames(b, s, testutil.TerminalFrame(0), testutil.TerminalFrame(1))
+		})
+	}
+}
+
+// BenchmarkVideoWriteFrameResize is [BenchmarkVideoWriteFrame] with frames
+// of three sizes, so two of every three are not the canvas's.
+func BenchmarkVideoWriteFrameResize(b *testing.B) {
+	s, err := NewVideo(io.Discard, FormatMP4, WithDrivers(discardDriver{}))
+	if err != nil {
+		b.Fatal(err)
+	}
+	benchmarkWriteFrames(b, s, resizedFrames()...)
+}
+
+func BenchmarkGIFWriteFrame(b *testing.B) {
+	s, err := NewGIF(io.Discard)
+	if err != nil {
+		b.Fatal(err)
+	}
+	benchmarkWriteFrames(b, s, testutil.TerminalFrame(0), testutil.TerminalFrame(1))
+}
+
+// BenchmarkGIFWriteFrameResize is [BenchmarkGIFWriteFrame] with frames of
+// three sizes.
+func BenchmarkGIFWriteFrameResize(b *testing.B) {
+	s, err := NewGIF(io.Discard)
+	if err != nil {
+		b.Fatal(err)
+	}
+	benchmarkWriteFrames(b, s, resizedFrames()...)
 }
