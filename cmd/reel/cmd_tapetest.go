@@ -24,7 +24,7 @@ type TestCmd struct {
 	TapeFlags  `embed:""`
 	LimitFlags `embed:""`
 
-	Paths     []string `arg:"" type:"path" placeholder:"TAPE|DIR" help:"Tapes to run, and directories of *.tape files."`
+	Paths     []string `arg:"" placeholder:"TAPE|DIR" help:"Tapes to run, and directories of *.tape files."`
 	Update    bool     `name:"update" short:"u" help:"Write each Snapshot's screen to its golden file, instead of comparing them."`
 	Artifacts string   `name:"artifacts" type:"path" placeholder:"DIR" help:"Write a .cast and .gif of each failed tape here."`
 	Summary   string   `name:"summary" type:"path" placeholder:"FILE" help:"Append a Markdown report of the tapes to FILE, such as \"$$GITHUB_STEP_SUMMARY\"."`

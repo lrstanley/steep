@@ -19,7 +19,7 @@ import (
 type CheckCmd struct {
 	TapeFlags `embed:""`
 
-	Paths  []string `arg:"" type:"path" placeholder:"TAPE|DIR" help:"Tapes to check, and directories of *.tape files."`
+	Paths  []string `arg:"" placeholder:"TAPE|DIR" help:"Tapes to check, and directories of *.tape files."`
 	Strict bool     `name:"strict" help:"Fail on warnings too, such as a Set that is ignored or a Require program that is not installed."`
 	// MaxCells is the one limit of [LimitFlags] a tape can be checked
 	// against without running it.
