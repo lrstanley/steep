@@ -46,6 +46,10 @@ func (p *PTY) Start(cmd *exec.Cmd) error {
 	return nil
 }
 
+// Canonical reports that the mode is unknown: a ConPTY has no line
+// discipline to read.
+func (*PTY) Canonical() (canonical, ok bool) { return false, false }
+
 // Close closes the ConPTY, which ends the processes attached to it, and the
 // reads and writes blocked on it.
 func (p *PTY) Close() error { return p.conpty.Close() }

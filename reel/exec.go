@@ -25,6 +25,7 @@ const exitQuiet = 100 * time.Millisecond
 
 // Process is a command [Exec] runs on a [Session].
 type Process struct {
+	pt   *pty.PTY
 	done chan struct{}
 	// status and err are set before done is closed.
 	status int
@@ -74,10 +75,22 @@ func Exec(ctx context.Context, s *Session, cmd *exec.Cmd) (*Process, error) {
 	if err != nil {
 		return nil, err
 	}
-	p := &Process{done: make(chan struct{})}
+	p := &Process{pt: pt, done: make(chan struct{})}
 	go p.run(ctx, s, cmd, pt)
 	return p, nil
 }
+
+// Canonical reports whether the process's terminal is in canonical mode
+// (ICANON), where the line discipline collects and echoes input a line at
+// a time. A terminal starts in it, and a program that reads keys one at a
+// time, as a shell's line editor does from when it is ready for a command,
+// turns it off: so a shell has started once it is off, and keys typed
+// before then are echoed ahead of its prompt. A shell without a line
+// editor, such as dash, stays in it.
+//
+// ok is false when the mode is unknown: on Windows, as a ConPTY has no line
+// discipline, and once the process has exited.
+func (p *Process) Canonical() (canonical, ok bool) { return p.pt.Canonical() }
 
 // Environ returns the host's environment as [Exec] gives it to a command
 // whose Env is nil, for a terminal that is reel's rather than the host's:

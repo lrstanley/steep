@@ -195,6 +195,32 @@ func TestExecEnv(t *testing.T) {
 	}
 }
 
+// TestExecCanonical checks that Canonical follows the line discipline: on
+// from the start, off once the program reads keys one at a time, and
+// unknown once it has exited.
+func TestExecCanonical(t *testing.T) {
+	t.Parallel()
+	s := openTest(t, 40, 2)
+	p := execTest(t.Context(), t, s, bash(t, `read -r _; stty -icanon; echo raw; read -r _`))
+	if canonical, ok := p.Canonical(); !canonical || !ok {
+		t.Fatalf("Canonical at the start = %v, %v, want true, true", canonical, ok)
+	}
+	if err := s.Type("go\r"); err != nil {
+		t.Fatal(err)
+	}
+	waitText(t, s, "raw")
+	if canonical, ok := p.Canonical(); canonical || !ok {
+		t.Fatalf("Canonical after stty -icanon = %v, %v, want false, true", canonical, ok)
+	}
+	if err := s.Type("go\r"); err != nil {
+		t.Fatal(err)
+	}
+	wait(t, p, 0)
+	if _, ok := p.Canonical(); ok {
+		t.Fatal("Canonical after the exit is known, want unknown")
+	}
+}
+
 func TestExecResize(t *testing.T) {
 	t.Parallel()
 	s := openTest(t, 20, 3)

@@ -31,6 +31,9 @@ func (*PTY) Resize(int, int) error { return errors.ErrUnsupported }
 // Start returns [errors.ErrUnsupported].
 func (*PTY) Start(*exec.Cmd) error { return errors.ErrUnsupported }
 
+// Canonical reports that the mode is unknown.
+func (*PTY) Canonical() (canonical, ok bool) { return false, false }
+
 // Close does nothing.
 func (*PTY) Close() error { return nil }
 

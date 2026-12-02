@@ -222,12 +222,11 @@ func (t *Tape) start(ctx context.Context, s *reel.Session, st settings, program 
 			_, _ = p.Wait()
 		})
 		// Keys typed before the shell reads them are echoed ahead of its
-		// prompt, so wait for it to start: for its first output to go quiet,
-		// or for at most WaitTimeout, as output that never stops never goes
-		// quiet.
+		// prompt, so wait for it to start, for at most WaitTimeout, as output
+		// that never stops never goes quiet.
 		wctx, cancel := context.WithTimeout(ctx, st.waitTimeout)
 		defer cancel()
-		err = s.WaitIdle(wctx, since, shellQuiet, st.waitTimeout)
+		err = waitShell(wctx, s, p, since, st.waitTimeout)
 		if err != nil && !errors.Is(wctx.Err(), context.DeadlineExceeded) {
 			teardown()
 			return nil, err
@@ -248,9 +247,63 @@ func (t *Tape) start(ctx context.Context, s *reel.Session, st settings, program 
 	}), nil
 }
 
-// shellQuiet is how long a starting shell's output must go quiet before
-// the commands run.
-const shellQuiet = 200 * time.Millisecond
+// waitShell waits for the shell p runs on s to start, given the output
+// sequence since from before it did: until its line editor reads keys one
+// at a time (see [reel.Process.Canonical]), which it does once it is ready
+// for a command, and the prompt's output has settled. Where the mode is
+// unknown, its first output going quiet for shellQuiet does instead, and
+// for a shell that keeps canonical mode, having no line editor, for
+// canonicalQuiet. With no output at all, it waits for limit.
+func waitShell(ctx context.Context, s *reel.Session, p *reel.Process, since uint64, limit time.Duration) error {
+	if _, ok := p.Canonical(); !ok {
+		return s.WaitIdle(ctx, since, shellQuiet, limit)
+	}
+	term := s.Terminal()
+	tick := time.NewTicker(canonicalPoll)
+	defer tick.Stop()
+	start := time.Now()
+	var last time.Time // When the latest output was seen, if any was.
+	for {
+		canonical, ok := p.Canonical()
+		if !ok { // The shell exited.
+			return nil
+		}
+		if !canonical {
+			return s.WaitIdle(ctx, term.OutputSeq(), promptSettle, promptSettle)
+		}
+		now := time.Now()
+		if seq := term.OutputSeq(); seq != since && !term.Held() {
+			since, last = seq, now
+		}
+		if last.IsZero() && now.Sub(start) >= limit || !last.IsZero() && now.Sub(last) >= canonicalQuiet {
+			return nil
+		}
+		select {
+		case <-tick.C:
+		case <-ctx.Done():
+			return context.Cause(ctx)
+		}
+	}
+}
+
+const (
+	// canonicalPoll is how often [waitShell] reads the terminal's mode.
+	canonicalPoll = time.Millisecond
+	// promptSettle is how long a shell's output must go quiet after its
+	// line editor takes its input, for its prompt to be drawn. The editor
+	// takes it just before drawing.
+	promptSettle = 20 * time.Millisecond
+	// shellQuiet is how long a starting shell's output must go quiet where
+	// the terminal's mode is unknown.
+	shellQuiet = 200 * time.Millisecond
+	// canonicalQuiet is how long a starting shell's output must go quiet
+	// while the terminal stays in canonical mode. On Unix, every shell Set
+	// Shell names has a line editor, which leaves it once the shell has
+	// started, so this is longer than shellQuiet, to wait out a pause in a
+	// slow startup that printed something. Only a shell without one waits
+	// for all of it.
+	canonicalQuiet = time.Second
+)
 
 // setColors makes the theme's colors the terminal's defaults, so a program
 // that asks for them, such as to pick light or dark colors, gets them.

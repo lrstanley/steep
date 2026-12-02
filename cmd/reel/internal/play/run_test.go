@@ -171,6 +171,85 @@ ScrollUp 3
 	}
 }
 
+// TestRunShellSlowStart checks that keys aren't typed until the shell's
+// line editor is reading them, even when its startup prints something and
+// then pauses for longer than output alone would be waited for.
+func TestRunShellSlowStart(t *testing.T) {
+	if _, err := exec.LookPath("bash"); err != nil || runtime.GOOS == "windows" {
+		t.Skip("needs bash on a pseudo-terminal")
+	}
+	_, dir, err := runTape(t, `
+Output "%s/out.snap"
+Set Shell bash
+Set TypingSpeed 0
+Env PROMPT_COMMAND "echo loading; sleep 0.3; PROMPT_COMMAND="
+Type "echo hi" Enter
+Wait+Screen /\nhi\n>/
+`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	snap, err := os.ReadFile(filepath.Join(dir, "out.snap"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if lines := strings.Fields(string(snap)); !slices.Equal(lines[:5], []string{"loading", ">", "echo", "hi", "hi"}) {
+		t.Errorf("the keys were typed before the prompt:\n%s", snap)
+	}
+}
+
+// TestWaitShell checks how long waitShell waits for shells with and without
+// a line editor.
+func TestWaitShell(t *testing.T) {
+	t.Parallel()
+	if runtime.GOOS == "windows" {
+		t.Skip("needs a pseudo-terminal")
+	}
+	for _, tc := range []struct {
+		name     string
+		args     []string
+		min, max time.Duration
+	}{
+		// bash's line editor reads the keys once it has drawn its prompt.
+		{"bash", []string{"bash", "--norc", "--noprofile"}, 0, shellQuiet},
+		// So does it after a pause, without output to wait for.
+		{"bash slow", []string{"bash", "--norc", "--noprofile", "-c", "sleep 0.3; PS1='> ' exec bash --norc --noprofile -i"}, 300 * time.Millisecond, 300*time.Millisecond + shellQuiet},
+		// Without one, the prompt going quiet is all there is.
+		{"bash noediting", []string{"bash", "--norc", "--noprofile", "--noediting"}, canonicalQuiet, canonicalQuiet + shellQuiet},
+		{"dash", []string{"dash", "-i"}, canonicalQuiet, canonicalQuiet + shellQuiet},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			if _, err := exec.LookPath(tc.args[0]); err != nil {
+				t.Skipf("no %s", tc.args[0])
+			}
+			s, err := reel.Open(t.Context(), 40, 4)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer s.Close()
+			cmd := exec.CommandContext(t.Context(), tc.args[0], tc.args[1:]...)
+			cmd.Env = append(reel.Environ(), "PS1=> ")
+			since := s.Terminal().OutputSeq()
+			start := time.Now()
+			p, err := reel.Exec(t.Context(), s, cmd)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err = waitShell(t.Context(), s, p, since, 10*time.Second); err != nil {
+				t.Fatal(err)
+			}
+			took := time.Since(start)
+			if took < tc.min || took > tc.max {
+				t.Errorf("waited %v, want %v to %v", took, tc.min, tc.max)
+			}
+			if text := strings.TrimSpace(s.Terminal().Text()); !strings.HasSuffix(text, ">") {
+				t.Errorf("screen after the wait = %q, want the prompt", text)
+			}
+		})
+	}
+}
+
 // TestRunCommand runs a command of WithCommand.
 func TestRunCommand(t *testing.T) {
 	shout := WithCommand("Shout", func(cmd syntax.Command) (Step, error) {

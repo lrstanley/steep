@@ -135,6 +135,8 @@ status, err := proc.Wait()
 
 Resizing the session resizes the pseudo-terminal, and the command gets a `SIGWINCH`.
 
+Keys typed before a shell is ready are echoed ahead of its prompt. `Process.Canonical` tells when it is: the terminal starts in canonical mode, reading a line at a time, and a shell's line editor, such as bash's, zsh's, or fish's, turns that off once it's ready for a command. Poll it before typing the first command. A shell without a line editor, such as dash, stays in canonical mode, so wait for its prompt instead. `ok` is false where the mode is unknown, as on Windows.
+
 ### What a recording can expose
 
 A command gets `cmd.Env`, or if that's nil, your environment less your terminal's variables (`reel.Environ`), and in CI or your shell that can include tokens. reel doesn't write the environment into a recording, but it records everything the command prints and every key typed. A `.cast` file keeps all of it as plain text. So a shell running `env`, a program printing its config, or a debug log can put a secret in the file.

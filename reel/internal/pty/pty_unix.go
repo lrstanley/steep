@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/charmbracelet/x/xpty"
+	"golang.org/x/sys/unix"
 )
 
 // PTY is a pseudo-terminal a process runs on.
@@ -94,6 +95,28 @@ func (p *PTY) Start(cmd *exec.Cmd) error {
 	// to the drain after the exit.
 	_ = p.unix.Slave().Close()
 	return nil
+}
+
+// Canonical reports whether the terminal's line discipline is in canonical
+// mode (ICANON): collecting input a line at a time, and echoing it as it
+// is typed. A terminal starts in it, and stays in it until a program
+// reads input a key at a time, as a shell's line editor does once it is
+// ready to read a command. ok is false when the mode cannot be read, such
+// as once the PTY is closed.
+func (p *PTY) Canonical() (canonical, ok bool) {
+	// The master reads the slave's termios. Control, unlike Fd, leaves the
+	// master non-blocking.
+	conn, err := p.master.SyscallConn()
+	if err != nil {
+		return false, false
+	}
+	var t *unix.Termios
+	if cerr := conn.Control(func(fd uintptr) {
+		t, err = unix.IoctlGetTermios(int(fd), readTermios) //nolint:gosec // A descriptor fits an int.
+	}); cerr != nil || err != nil {
+		return false, false
+	}
+	return t.Lflag&unix.ICANON != 0, true
 }
 
 // Close closes the master, which hangs up the terminal, sending SIGHUP to
