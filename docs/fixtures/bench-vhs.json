@@ -1,0 +1,143 @@
+{
+  "env": {
+    "date": "2026-12-02T04:15:09Z",
+    "vhs": "vhs version v0.12.1",
+    "reel": "v0.0.0-alpha.18.0.20261202015217-a5e1894c3316+dirty",
+    "ffmpeg": "ffmpeg version 9.0.2 Copyright (c) 2000-2026 the FFmpeg developers",
+    "hyperfine": "hyperfine 2.0.0",
+    "cpu": "AMD RYZEN AI MAX+ 395 w/ Radeon 8060S, 32 threads",
+    "os": "Linux 7.0.0-43-generic"
+  },
+  "runs": 5,
+  "tapes": [
+    {
+      "name": "short",
+      "about": "One command",
+      "length": 3.459,
+      "formats": {
+        "gif": {
+          "vhs": {
+            "wall": 5.046,
+            "wallStddev": 0.016,
+            "cpu": 2.935,
+            "memoryMiB": 430,
+            "processes": 12,
+            "bytes": 18583
+          },
+          "reel": {
+            "wall": 3.52,
+            "wallStddev": 0.003,
+            "cpu": 0.136,
+            "memoryMiB": 83,
+            "processes": 2,
+            "bytes": 10714
+          }
+        },
+        "mp4": {
+          "vhs": {
+            "wall": 4.194,
+            "wallStddev": 0.013,
+            "cpu": 2.209,
+            "memoryMiB": 483,
+            "processes": 12,
+            "bytes": 12898
+          },
+          "reel": {
+            "wall": 3.582,
+            "wallStddev": 0.002,
+            "cpu": 0.398,
+            "memoryMiB": 309,
+            "processes": 3,
+            "bytes": 7620
+          }
+        }
+      }
+    },
+    {
+      "name": "medium",
+      "about": "A few commands with colored output",
+      "length": 19.419,
+      "formats": {
+        "gif": {
+          "vhs": {
+            "wall": 26.541,
+            "wallStddev": 0.023,
+            "cpu": 15.403,
+            "memoryMiB": 1614,
+            "processes": 13,
+            "bytes": 341299
+          },
+          "reel": {
+            "wall": 19.499,
+            "wallStddev": 0.003,
+            "cpu": 0.603,
+            "memoryMiB": 92,
+            "processes": 3,
+            "bytes": 171362
+          }
+        },
+        "mp4": {
+          "vhs": {
+            "wall": 21.098,
+            "wallStddev": 0.012,
+            "cpu": 11.179,
+            "memoryMiB": 499,
+            "processes": 13,
+            "bytes": 241856
+          },
+          "reel": {
+            "wall": 19.614,
+            "wallStddev": 0.008,
+            "cpu": 2.581,
+            "memoryMiB": 429,
+            "processes": 4,
+            "bytes": 139917
+          }
+        }
+      }
+    },
+    {
+      "name": "long",
+      "about": "Lots of output, then less and vim",
+      "length": 41.102,
+      "formats": {
+        "gif": {
+          "vhs": {
+            "wall": 55.341,
+            "wallStddev": 0.048,
+            "cpu": 31.471,
+            "memoryMiB": 3213,
+            "processes": 13,
+            "bytes": 776654
+          },
+          "reel": {
+            "wall": 41.187,
+            "wallStddev": 0.007,
+            "cpu": 1.117,
+            "memoryMiB": 100,
+            "processes": 3,
+            "bytes": 378657
+          }
+        },
+        "mp4": {
+          "vhs": {
+            "wall": 43.909,
+            "wallStddev": 0.101,
+            "cpu": 22.322,
+            "memoryMiB": 500,
+            "processes": 13,
+            "bytes": 441384
+          },
+          "reel": {
+            "wall": 41.307,
+            "wallStddev": 0.007,
+            "cpu": 4.7,
+            "memoryMiB": 432,
+            "processes": 4,
+            "bytes": 334663
+          }
+        }
+      }
+    }
+  ]
+}

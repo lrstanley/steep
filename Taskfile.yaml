@@ -242,6 +242,7 @@ tasks:
       - "reel/render/fonts/data/**/*"
       - reel/annotation.schema.json
       - "docs/tapes/**/*"
+      - exclude: "docs/tapes/bench/*"
       - docs/scripts/cli-demos.sh
       - docs/scripts/demo-sizes.ts
     # written last, so its absence means the files aren't complete.
@@ -255,6 +256,11 @@ tasks:
       - cd _examples && STEEP_EXPORT_MODE=on STEEP_EXPORT=showcase.webp STEEP_EXPORT_DIR="$PWD/../docs/public/demos" STEEP_RENDERER_SCALE=2 go test -count 1 -run '^TestShowcase$' ./steep-showcase/
       - bash docs/scripts/cli-demos.sh
       - bun docs/scripts/demo-sizes.ts
+  docs:bench:
+    desc: time vhs against reel on docs/tapes/bench (needs vhs, ttyd, hyperfine, and ffmpeg; RUNS, FORMATS, TAPES, and OUT pick what to run). copy a full run's bench-vhs.json to docs/fixtures to update the "Reel CLI vs VHS" page
+    dir: docs
+    cmds:
+      - python3 -I scripts/bench-vhs.py
   docs:preview:
     desc: preview the built docs
     dir: docs

@@ -718,3 +718,266 @@ main:has(> .home) {
   border-radius: 0.75rem;
   border: 1px solid var(--steep-panel-border);
 }
+
+/*
+ * VHS and reel, timed on the same tapes (components/bench-charts). reel is the one in color, VHS is the context in
+ * gray, and the tape itself, which both have to play, is a wash. Validated with the dataviz palette checks against
+ * each mode's background; the gray's low chroma is the point.
+ */
+:root {
+  --bench-reel: #2a6a1c;
+  --bench-vhs: #7a8974;
+  --bench-tape: #d3dfca;
+}
+
+.dark {
+  --bench-reel: #7cb04a;
+  --bench-vhs: #66786a;
+  --bench-tape: #1a3324;
+}
+
+.bench {
+  position: relative;
+  margin: 1.5rem 0;
+  font-size: 0.875rem;
+}
+
+.bench-caption {
+  margin: 1rem 0 0.5rem;
+  color: var(--color-fd-muted-foreground);
+}
+
+.bench-note {
+  margin: 0 0 0.5rem;
+  color: var(--color-fd-muted-foreground);
+  font-size: 0.8125rem;
+}
+
+.bench-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  gap: 0.5rem;
+}
+
+.bench-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.75rem;
+  border: 1px solid var(--steep-panel-border);
+  background: var(--steep-panel);
+}
+
+.bench-stat-label {
+  color: var(--color-fd-muted-foreground);
+  font-size: 0.8125rem;
+}
+
+.bench-stat-value {
+  font-size: 1.6rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.bench-stat-vs {
+  color: var(--color-fd-muted-foreground);
+  font-size: 0.8125rem;
+}
+
+.bench-stat-vs b {
+  color: var(--color-fd-foreground);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.bench-swatch {
+  display: inline-block;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 2px;
+  vertical-align: 0.05em;
+  background: var(--bench-reel);
+}
+
+.bench-stat-value .bench-swatch {
+  width: 0.75rem;
+  height: 0.75rem;
+  vertical-align: 0.1em;
+}
+
+.bench-swatch[data-tool="vhs"] {
+  background: var(--bench-vhs);
+}
+
+.bench-swatch[data-tool="tape"] {
+  background: var(--bench-tape);
+}
+
+.bench-chart {
+  margin-top: 1.5rem;
+  /* The row's label column, and the room kept right of the longest bar for its value. */
+  --label: 2.75rem;
+  --reserve: 4.5rem;
+}
+
+.bench-chart-wide {
+  --reserve: 7.5rem;
+}
+
+.bench-chart h4 {
+  margin: 0 0 0.25rem;
+  font-family: var(--font-mono);
+  font-weight: 600;
+}
+
+.bench-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin-bottom: 0.5rem;
+  color: var(--color-fd-muted-foreground);
+  font-size: 0.8125rem;
+}
+
+.bench-plot {
+  position: relative;
+}
+
+/* Gridlines and ticks sit where the bars are measured: the track, less the room for values. */
+.bench-grid {
+  position: absolute;
+  top: 0;
+  bottom: 1.25rem;
+  left: calc(var(--label) + 0.5rem + (100% - var(--label) - 0.5rem - var(--reserve)) * var(--f));
+  width: 1px;
+  background: var(--steep-grid);
+}
+
+.bench-axis {
+  position: relative;
+  height: 1.25rem;
+  margin-left: calc(var(--label) + 0.5rem);
+  color: var(--color-fd-muted-foreground);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.bench-axis span {
+  position: absolute;
+  top: 0.2rem;
+  left: calc((100% - var(--reserve)) * var(--f));
+  transform: translateX(-50%);
+}
+
+.bench-group {
+  position: relative;
+  margin-bottom: 0.6rem;
+}
+
+.bench-group-title {
+  margin-bottom: 0.15rem;
+  font-weight: 500;
+}
+
+.bench-group-title span {
+  color: var(--color-fd-muted-foreground);
+  font-weight: 400;
+}
+
+.bench-row {
+  display: grid;
+  grid-template-columns: var(--label) 1fr;
+  gap: 0.5rem;
+  align-items: center;
+  height: 1.4rem;
+  outline: none;
+  cursor: default;
+}
+
+.bench-row-label {
+  color: var(--color-fd-muted-foreground);
+}
+
+.bench-track {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.bench-bar {
+  display: flex;
+  gap: 2px;
+  height: 0.9rem;
+  width: calc((100% - var(--reserve)) * var(--f));
+  min-width: 2px;
+}
+
+.bench-tape {
+  flex-shrink: 0;
+  background: var(--bench-tape);
+}
+
+.bench-fill {
+  flex: 1;
+  min-width: 2px;
+  border-radius: 0 4px 4px 0;
+  background: var(--bench-reel);
+}
+
+.bench-bar[data-tool="vhs"] .bench-fill {
+  background: var(--bench-vhs);
+}
+
+.bench-row:hover .bench-bar,
+.bench-row:focus-visible .bench-bar {
+  filter: brightness(1.12);
+}
+
+.bench-row:focus-visible {
+  box-shadow: 0 0 0 2px var(--color-fd-ring);
+}
+
+.bench-value {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.bench-value span {
+  color: var(--color-fd-muted-foreground);
+}
+
+.bench-multiples {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 0 1.5rem;
+}
+
+.bench-table {
+  margin-top: 1rem;
+}
+
+.bench-table summary {
+  cursor: pointer;
+  color: var(--color-fd-muted-foreground);
+}
+
+.bench-tip {
+  position: absolute;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  padding: 0.35rem 0.55rem;
+  border: 1px solid var(--color-fd-border);
+  background: var(--color-fd-popover);
+  color: var(--color-fd-popover-foreground);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translate(-50%, calc(-100% - 0.6rem));
+}
+
+.bench-tip span {
+  color: var(--color-fd-muted-foreground);
+}

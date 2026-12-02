@@ -3,6 +3,8 @@ title: Reel CLI vs VHS
 description: Why to run your VHS tapes with reel, what reel adds, and how to switch.
 ---
 
+import bench from "../../fixtures/bench-vhs.json";
+
 If you make terminal demos with [VHS](https://github.com/charmbracelet/vhs), you already have what reel needs. `reel run` reads VHS tapes, so nearly all the ones you have run as they are. Everything on this page is then one `Set`, one tape command, or one flag away.
 
 ```console
@@ -18,6 +20,7 @@ demo.tape: wrote demo.gif
 | --- | --- | --- |
 | Runs `.tape` files | Yes | Yes, [nearly all of them](/cli/tapes#whats-not-supported) unchanged |
 | Needs installed | ffmpeg, ttyd, and a headless Chromium | Nothing, apart from ffmpeg for MP4 and WebM |
+| A 41-second tape to GIF | [55s, 31s of CPU, and 3.1 GiB of memory](#speed) | 41s, 1.1s of CPU, and 100 MiB |
 | Fonts | The ones installed where it runs | JetBrains Mono, Nerd Font icons, and color emoji, built in |
 | Waits | A regular expression | A regular expression or plain text, and mouse commands wait for their target |
 | Mouse | No | [Click, hover, drag, and wheel](/cli/tapes#mouse), drawn in the recording |
@@ -37,6 +40,24 @@ VHS runs your shell in [ttyd](https://github.com/tsl0922/ttyd), takes screenshot
 reel has its own terminal emulator, a build of [libghostty-vt](/reel/terminal-features), and its own renderer, compiled into one binary. It encodes GIF, WebP, PNG, and asciicast itself, so those [need nothing else](/reel/formats). Only MP4 and WebM need [ffmpeg](/cli/outputs#encoders). There's no browser to download, start, or wait for, and no web page between your program and the recording.
 
 See [installation](/cli#installation), and [how a recording becomes files](/reel/how-it-works).
+
+## Speed
+
+Both run a tape in real time, so neither can finish before the tape does. What differs is the time after it, and what it takes to get there. reel encodes each frame as it records, so its files are written by the time the tape ends. VHS captures frames from the browser as it records, and encodes them with ffmpeg once the tape is over, which for a GIF takes longer the longer the tape is.
+
+The numbers below come from [three tapes](https://github.com/lrstanley/steep/tree/master/docs/tapes/bench), each run five times with both tools, after a warmup. They use only VHS's own commands and set `Framerate 50`, VHS's default, so both capture at the same rate.
+
+<BenchCharts bench={bench} />
+
+CPU is user and system time, of the command and the processes it waited for. Memory is from one more run of each, as the peak of the PSS summed over the whole process tree: up to 13 processes for VHS, and up to 4 for reel. MP4 memory is mostly ffmpeg's, for both.
+
+These ran on Linux 7.0, on an AMD Ryzen AI Max+ 395 with 32 threads, with VHS 0.12.1, ttyd 1.7.7, Chromium 158, reel v0.0.0-alpha.19, ffmpeg 9.0.2, and hyperfine 2.0.0, in December 2026. To run them on your machine, on Linux, with vhs, ttyd, reel, ffmpeg, hyperfine, and Python 3 installed, from a clone of the repository:
+
+```console
+task docs:bench
+```
+
+[The script](https://github.com/lrstanley/steep/blob/master/docs/scripts/bench-vhs.py) prints each of these numbers, in one table.
 
 ## Fonts and icons with nothing to install
 

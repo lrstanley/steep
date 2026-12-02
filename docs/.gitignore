@@ -9,3 +9,6 @@ fixtures/*.output
 fixtures/cli-still.snap
 fixtures/demo-sizes.json
 fixtures/format-sizes.json
+
+# written by "task docs:bench".
+bench-results/

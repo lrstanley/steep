@@ -7,6 +7,7 @@ import { Tab as FDTab, Tabs as FDTabs } from "fumadocs-ui/components/tabs";
 import type { AppContext, AppShape } from "fumapress";
 import { asMarkdown, md } from "fumapress/markdown";
 import { PeleError, render } from "pele";
+import { BenchCharts } from "./bench-charts";
 import { Cells } from "./cells";
 import { Configurator } from "./configurator";
 import { Demo, DemoGrid, ThemeGrid } from "./demo";
@@ -120,6 +121,7 @@ export async function getMdxComponents<C extends AppShape>(this: AppContext<C>, 
         Tab,
         Tabs,
         Mermaid,
+        BenchCharts,
         Cells,
         Configurator,
         Demo,
