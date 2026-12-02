@@ -141,12 +141,9 @@ func (d *Renderer) Repaint(dst *image.NRGBA, scr vt.Screen, st vt.State, from, a
 	if dst == nil {
 		panic("render: nil destination image")
 	}
-	// Without a canvas, nothing more is asked of scr.
-	if d.canvas != (image.Point{}) {
-		if c := d.fitted(scr.Bounds().Dx(), scr.Bounds().Dy()); c != nil {
-			c.Repaint(dst, scr, st, from, at)
-			return
-		}
+	if c := d.fitted(scr.Bounds().Dx(), scr.Bounds().Dy()); c != nil {
+		c.Repaint(dst, scr, st, from, at)
+		return
 	}
 	f := d.borrowRenderFrame(dst.Rect.Min, scr, st, at)
 	defer releaseRenderFrame(f)

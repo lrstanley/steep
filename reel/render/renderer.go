@@ -175,12 +175,9 @@ func (d *Renderer) Draw(dst *image.NRGBA, scr vt.Screen, st vt.State, at time.Du
 	if scr == nil {
 		panic("render: nil screen")
 	}
-	// Without a canvas, nothing more is asked of scr.
-	if d.canvas != (image.Point{}) {
-		if c := d.fitted(scr.Bounds().Dx(), scr.Bounds().Dy()); c != nil {
-			c.Draw(dst, scr, st, at)
-			return
-		}
+	if c := d.fitted(scr.Bounds().Dx(), scr.Bounds().Dy()); c != nil {
+		c.Draw(dst, scr, st, at)
+		return
 	}
 	if l := d.place(scr.Bounds().Dx(), scr.Bounds().Dy()); dst.Rect.Dx() < l.Image.Dx() || dst.Rect.Dy() < l.Image.Dy() {
 		panic("render: destination image too small")

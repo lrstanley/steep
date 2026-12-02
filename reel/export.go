@@ -268,13 +268,14 @@ func (r *recorder) open(ctx context.Context, rt *vt.Runtime, tl *Timeline, live 
 
 // ownSize runs fn with the rasterizer drawing each screen at its own size,
 // as a still is, rather than on the recording's canvas.
-func (r *recorder) ownSize(fn func() error) error {
+func (r *recorder) ownSize(fn func()) {
 	if r.canvas == nil {
-		return fn()
+		fn()
+		return
 	}
 	r.canvas.SetCanvas(image.Point{})
 	defer r.canvas.SetCanvas(r.canvasSize)
-	return fn()
+	fn()
 }
 
 // record draws cf as the newest frame of each recording. The first draws
@@ -432,10 +433,8 @@ func (r *recorder) still(m Mark) error {
 		return nil
 	}
 	var f Frame
-	err := r.ownSize(func() (err error) {
-		f, err = r.drawCurrent(m.At())
-		return err
-	})
+	var err error
+	r.ownSize(func() { f, err = r.drawCurrent(m.At()) })
 	if err != nil {
 		return err
 	}
@@ -471,10 +470,7 @@ func (r *recorder) writeHeld(at time.Duration, all bool) error {
 		sr.held = sr.held[1:]
 		var f Frame
 		var ok bool
-		_ = r.ownSize(func() error {
-			f, ok = runAlone(sr.stages, h.frame)
-			return nil
-		})
+		r.ownSize(func() { f, ok = runAlone(sr.stages, h.frame) })
 		if !ok {
 			return fmt.Errorf("reel: the still effects dropped the still at mark %q", h.label)
 		}

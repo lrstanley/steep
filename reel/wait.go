@@ -198,25 +198,33 @@ func OnCursorLine(c Condition) Condition { return cursorLine{c: c} }
 type cursorLine struct{ c Condition }
 
 func (l cursorLine) Check(screen ScreenText) ([]Match, bool) {
-	if screen.CursorRow < 0 {
-		return nil, false
-	}
-	line, ok := rowsFrom(screen.Text, screen.CursorRow)
+	line, ok := cursorPart(screen)
 	if !ok {
 		return nil, false
 	}
-	line, _, _ = strings.Cut(line, "\n")
-	matches, ok := l.c.Check(screen.part(line, screen.CursorRow, 0, 0))
+	matches, ok := l.c.Check(line)
 	return shift(matches, screen.CursorRow, 0), ok
 }
 
 func (l cursorLine) Explain(screen ScreenText) string {
-	line, ok := rowsFrom(screen.Text, max(screen.CursorRow, 0))
-	if screen.CursorRow < 0 || !ok {
+	line, ok := cursorPart(screen)
+	if !ok {
 		return ""
 	}
+	return Explain(l.c, line)
+}
+
+// cursorPart returns the cursor's line of screen, if it has one.
+func cursorPart(screen ScreenText) (ScreenText, bool) {
+	if screen.CursorRow < 0 {
+		return ScreenText{}, false
+	}
+	line, ok := rowsFrom(screen.Text, screen.CursorRow)
+	if !ok {
+		return ScreenText{}, false
+	}
 	line, _, _ = strings.Cut(line, "\n")
-	return Explain(l.c, screen.part(line, screen.CursorRow, 0, 0))
+	return screen.part(line, screen.CursorRow, 0, 0), true
 }
 
 func (l cursorLine) String() string { return l.c.String() + " on the cursor line" }

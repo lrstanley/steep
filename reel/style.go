@@ -71,11 +71,9 @@ type styled struct {
 }
 
 func (s styled) Check(screen ScreenText) ([]Match, bool) {
-	if !screen.hasCells() {
-		return nil, false
-	}
+	// c first, as the cells are a copy of the screen made only when asked.
 	matches, ok := s.c.Check(screen)
-	if !ok {
+	if !ok || !screen.hasCells() {
 		return nil, false
 	}
 	var kept []Match
