@@ -9,14 +9,14 @@ package wasmvt
 // Layout of the libghostty-vt C ABI baked into this module.
 //
 // Source is ghostty_type_json (include/ghostty/vt/types.h), library
-// 1.0.1. ABIHash is the sha256 of that document. Regenerate from vt
+// 1.1.0. ABIHash is the sha256 of that document. Regenerate from vt
 // with "go run ./cmd/genabi" after rebuilding vt.generated.go. These
 // are compile-time constants, so the host does not parse the manifest
 // at runtime.
 const (
 	ABISchema         = 1
-	ABILibraryVersion = "1.0.1"
-	ABIHash           = "030479ad409d42a08527f5f09f623b0e3f3adeb73206b6b077bbd88a9ae61b92"
+	ABILibraryVersion = "1.1.0"
+	ABIHash           = "c03199d545017bd253dc4827f9cd295f2bf8cb9c57dbabc84119dbeac53d0ad6"
 	ABIPointerSize    = 4
 	ABIUsizeSize      = 4
 	ABIMaxAlignment   = 16
@@ -72,6 +72,7 @@ const (
 	SizeKeyEncoder                           = 4
 	SizeKeyEncoderOption                     = 4
 	SizeKeyEvent                             = 4
+	SizeKeyEventWin32                        = 8
 	SizeKittyGraphics                        = 4
 	SizeKittyGraphicsData                    = 4
 	SizeKittyGraphicsImage                   = 4
@@ -307,6 +308,11 @@ const (
 	GridRefNodeOff                                           = 0
 	GridRefXOff                                              = 4
 	GridRefYOff                                              = 6
+	KeyEventWin32ExtendedOff                                 = 4
+	KeyEventWin32HasUnicodeCharOff                           = 5
+	KeyEventWin32ScanCodeOff                                 = 2
+	KeyEventWin32UnicodeCharOff                              = 6
+	KeyEventWin32VirtualKeyOff                               = 0
 	KittyGraphicsPlacementRenderInfoGridColsOff              = 12
 	KittyGraphicsPlacementRenderInfoGridRowsOff              = 16
 	KittyGraphicsPlacementRenderInfoPixelHeightOff           = 8
@@ -828,6 +834,7 @@ const (
 	KeyEncoderOptionMacosOptionAsAlt                  int32 = 7
 	KeyEncoderOptionMaxValue                          int32 = 2147483647
 	KeyEncoderOptionModifyOtherKeysState2             int32 = 5
+	KeyEncoderOptionWin32Input                        int32 = 9
 	KittyGraphicsDataGeneration                       int32 = 2
 	KittyGraphicsDataInvalid                          int32 = 0
 	KittyGraphicsDataMaxValue                         int32 = 2147483647
@@ -1339,7 +1346,9 @@ const (
 	TerminalDataMaxValue                              int32 = 2147483647
 	TerminalDataMemoryUsage                           int32 = 42
 	TerminalDataMode                                  int32 = 37
+	TerminalDataModifyOtherKeysState2                 int32 = 44
 	TerminalDataMouseShape                            int32 = 41
+	TerminalDataMouseShiftCapture                     int32 = 43
 	TerminalDataMouseTracking                         int32 = 11
 	TerminalDataPwd                                   int32 = 13
 	TerminalDataRows                                  int32 = 2

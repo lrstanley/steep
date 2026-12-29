@@ -175,9 +175,9 @@ When several tracking modes are set, the highest number wins. For formats the or
 `Terminal.Mode` also recognizes these, and reel doesn't act on them itself:
 
 - By name: 6 (DECOM), 7 (DECAWM), 66 (DECNKM), 67 (DECBKM), 69 (DECLRMM), 1048 (save cursor), and 2027 (grapheme clusters).
-- By number only: 3, 4, 8, 40, 45, 1007, 1035, 1036, 1039, 1045, 2033, and 5522.
+- By number only: 3, 4, 8, 40, 45, 1007, 1035, 1036, 1039, 1045, 2033, 5522, and 9001.
 
-Modes 1001 and 9001 aren't recognized. The [inspector](/reel/inspecting#the-inspector) still labels 9001 as `win32 input`, since it names what a program sent, not what the terminal did.
+Mode 1001 isn't recognized.
 
 ## ANSI modes
 
@@ -263,6 +263,7 @@ A session records each query as an annotation of kind `reel.query` (`reel.QueryK
 | `CSI = c` | DA3 | `DCS ! \| 00000000 ST` | `da3` | |
 | `CSI > q` | XTVERSION | `DCS > \| reel ST` | `xtversion` | |
 | `CSI 5 n` | DSR | `CSI 0 n` | `dsr` | `5` |
+| `CSI ? 15 n`, `25`, `26`, `55`, `56`, `62`, `63`, `75`, `85` | DSR, of a printer and other hardware | Depends on the status, such as `CSI ? 13 n` to `15`: there is no printer | `dsr` | `?15`, and so on |
 | `CSI 6 n` | CPR | `CSI row ; col R` | `cpr` | `6` |
 | `CSI ? 6 n` | DECXCPR | `CSI ? row ; col ; 1 R` | `cpr` | `?6` |
 | `CSI ? 996 n` | Color scheme | `CSI ? 997 ; 1 n` for a dark background, `CSI ? 997 ; 2 n` for a light one | `color_scheme` | |
@@ -286,7 +287,7 @@ A session records each query as an annotation of kind `reel.query` (`reel.QueryK
 | `CSI 11 t`, `13`, `15`, `20`, `21` | XTWINOPS, others | None | `xtwinops` | `11`, and so on |
 | `CSI 1 ; 1 ; 1 ; 1 ; 2 ; 2 * y` | DECRQCRA | `DCS 1 ! ~ FF3D ST`, only after `Terminal.SetChecksumReport(true)` | `decrqcra` | |
 
-`CSI ? 15 n` and other status numbers are recorded as `dsr`, with no reply.
+Other status numbers are recorded as `dsr`, those the terminal doesn't know with no reply. The terminal also answers `CSI ? 4 m` (XTQMODKEYS), which isn't recorded.
 
 The color scheme is light when the current background, the host's or one the program set with OSC 11, has a perceived luminance (0.299 R + 0.587 G + 0.114 B) over one half, as Ghostty decides, and dark otherwise. A theme with a light background reports light.
 

@@ -7,8 +7,8 @@ RUN apt-get update \
 	&& apt-get install -y --no-install-recommends ca-certificates curl xz-utils git \
 	&& rm -rf /var/lib/apt/lists/*
 
-ARG ZIG_VERSION=0.17.0
-ARG ZIG_SHA256=1cbe9df9f27e6b78d14ccbca43b6703a404ef79ef1c463de901d7f088d4e2026
+ARG ZIG_VERSION=0.17.1
+ARG ZIG_SHA256=3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a
 
 RUN curl -fsSL -o /tmp/zig.tar.xz \
 		"https://ziglang.org/download/${ZIG_VERSION}/zig-x86_64-linux-${ZIG_VERSION}.tar.xz" \
@@ -20,8 +20,8 @@ RUN curl -fsSL -o /tmp/zig.tar.xz \
 # Pinned libghostty-vt release. The build fetches the tag and checks that it
 # still points at GHOSTTY_REV. generic keeps simd128 off so the translator does
 # not require GOEXPERIMENT=simd.
-ARG GHOSTTY_TAG=vt-1.0.1
-ARG GHOSTTY_REV=108cacb17ed8990840cd14abfce43d8ed8503ca1
+ARG GHOSTTY_TAG=vt-1.1.0
+ARG GHOSTTY_REV=58deb5fb92503433c9da25047f9e7932b0ef1a2c
 
 # Ghostty turns Kitty graphics off for freestanding targets. The patch turns
 # it back on, and refuses the file, temporary-file and shared-memory media,

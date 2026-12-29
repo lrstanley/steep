@@ -62,6 +62,10 @@ func queries(out, replies []byte) []Query {
 	scanSeqs(replies, func(s ctlSeq) {
 		r := replyOf(s)
 		match := func(q Query) bool {
+			// A status request for the macro checksum (DECCKSR) is answered in the form of a DECRQCRA reply.
+			if r.Query == "decrqcra" && q.Query == "dsr" && strings.HasPrefix(q.Param, "?63") {
+				return true
+			}
 			return q.Query == r.Query && (r.Param == "" || q.Param == r.Param)
 		}
 		i := slices.IndexFunc(qs, func(q Query) bool { return q.awaitsReply() && match(q) })
@@ -136,7 +140,7 @@ func (s ctlSeq) firstParam() string {
 
 // queryFinals are the final bytes of the CSI sequences [requestOf] and
 // [replyOf] classify.
-var queryFinals = []byte("Rcnpqtuy")
+var queryFinals = []byte("Rcnpqtuy{")
 
 // scanSeqs calls yield for each CSI sequence in b ending in one of
 // queryFinals, each OSC, DCS, and APC sequence, and each DECID, ENQ, and ACK.
@@ -389,7 +393,7 @@ func replyOf(s ctlSeq) Query {
 			return Query{Query: "cpr"}
 		case s.final == 'n' && s.marker == "?" && s.firstParam() == "997":
 			return Query{Query: "color_scheme"}
-		case s.final == 'n':
+		case s.final == 'n', s.final == '{' && s.inter == "*": // The latter is DECMSR, the space for macros.
 			return Query{Query: "dsr"}
 		case s.final == 'y' && s.inter == "$":
 			return Query{Query: "decrqm", Param: s.marker + s.firstParam()}

@@ -22,23 +22,23 @@
 //
 // WebAssembly utilities (alloc, free, opaque slots, memory growth):
 //
-//	https://github.com/ghostty-org/ghostty/blob/108cacb17ed8990840cd14abfce43d8ed8503ca1/include/ghostty/vt/wasm.h
+//	https://github.com/ghostty-org/ghostty/blob/58deb5fb92503433c9da25047f9e7932b0ef1a2c/include/ghostty/vt/wasm.h
 //
 // Implementation of those exports:
 //
-//	https://github.com/ghostty-org/ghostty/blob/108cacb17ed8990840cd14abfce43d8ed8503ca1/src/lib/allocator/wasm.zig
+//	https://github.com/ghostty-org/ghostty/blob/58deb5fb92503433c9da25047f9e7932b0ef1a2c/src/lib/allocator/wasm.zig
 //
 // Shared types, GhosttyResult, GhosttyString, and ghostty_type_json:
 //
-//	https://github.com/ghostty-org/ghostty/blob/108cacb17ed8990840cd14abfce43d8ed8503ca1/include/ghostty/vt/types.h
+//	https://github.com/ghostty-org/ghostty/blob/58deb5fb92503433c9da25047f9e7932b0ef1a2c/include/ghostty/vt/types.h
 //
 // JSON schema for that manifest:
 //
-//	https://github.com/ghostty-org/ghostty/blob/108cacb17ed8990840cd14abfce43d8ed8503ca1/src/terminal/c/types.schema.json
+//	https://github.com/ghostty-org/ghostty/blob/58deb5fb92503433c9da25047f9e7932b0ef1a2c/src/terminal/c/types.schema.json
 //
 // Terminal options and queries (ghostty_terminal_set, ghostty_terminal_get):
 //
-//	https://github.com/ghostty-org/ghostty/blob/108cacb17ed8990840cd14abfce43d8ed8503ca1/include/ghostty/vt/terminal.h
+//	https://github.com/ghostty-org/ghostty/blob/58deb5fb92503433c9da25047f9e7932b0ef1a2c/include/ghostty/vt/terminal.h
 //
 // # Memory
 //
@@ -62,6 +62,6 @@
 // for the offset. On this target it is 0.
 package wasmvt
 
-// GhosttyRev is the Ghostty commit (libghostty-vt 1.0.1) these helpers and
+// GhosttyRev is the Ghostty commit (libghostty-vt 1.1.0) these helpers and
 // the doc links were written against. It must match GHOSTTY_REV in vt/build/Dockerfile.
-const GhosttyRev = "108cacb17ed8990840cd14abfce43d8ed8503ca1"
+const GhosttyRev = "58deb5fb92503433c9da25047f9e7932b0ef1a2c"
