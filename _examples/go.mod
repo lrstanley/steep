@@ -12,8 +12,8 @@ require (
 	charm.land/bubbles/v2 v2.2.2
 	charm.land/bubbletea/v2 v2.4.2
 	charm.land/lipgloss/v2 v2.1.2
-	getsteep.dev/steep v0.0.0-alpha.20
-	getsteep.dev/steep/reel v0.0.0-alpha.20
+	getsteep.dev/steep v0.0.0-alpha.21
+	getsteep.dev/steep/reel v0.0.0-alpha.21
 	github.com/charmbracelet/harmonica v0.2.0
 	github.com/charmbracelet/x/ansi v0.12.3
 	github.com/lrstanley/clix/v2 v2.0.8

@@ -4,7 +4,7 @@ go 1.27.3
 
 require (
 	charm.land/bubbletea/v2 v2.4.2
-	getsteep.dev/steep/reel v0.0.0-alpha.20
+	getsteep.dev/steep/reel v0.0.0-alpha.21
 	github.com/aymanbagabas/go-udiff v0.4.2
 	github.com/charmbracelet/colorprofile v0.4.3
 	github.com/charmbracelet/ultraviolet v0.0.0-20261229042049-775574d8bb62
