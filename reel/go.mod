@@ -3,13 +3,13 @@ module getsteep.dev/steep/reel
 go 1.27.3
 
 require (
-	github.com/charmbracelet/x/ansi v0.11.9
+	github.com/charmbracelet/x/ansi v0.12.3
 	github.com/charmbracelet/x/xpty v0.1.4
-	github.com/google/jsonschema-go v0.4.3
-	github.com/lucasb-eyer/go-colorful v1.4.1
-	golang.org/x/image v0.48.0
-	golang.org/x/sys v0.50.0
-	golang.org/x/text v0.44.0
+	github.com/google/jsonschema-go v0.4.4
+	github.com/lucasb-eyer/go-colorful v1.5.0
+	golang.org/x/image v0.49.0
+	golang.org/x/sys v0.51.0
+	golang.org/x/text v0.45.0
 )
 
 require (
@@ -19,5 +19,5 @@ require (
 	github.com/clipperhouse/displaywidth v0.11.0 // indirect
 	github.com/clipperhouse/uax29/v2 v2.7.0 // indirect
 	github.com/creack/pty v1.1.24 // indirect
-	github.com/mattn/go-runewidth v0.0.31 // indirect
+	github.com/mattn/go-runewidth v0.0.34 // indirect
 )
