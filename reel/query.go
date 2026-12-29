@@ -63,7 +63,7 @@ func queries(out, replies []byte) []Query {
 		r := replyOf(s)
 		match := func(q Query) bool {
 			// A status request for the macro checksum (DECCKSR) is answered in the form of a DECRQCRA reply.
-			if r.Query == "decrqcra" && q.Query == "dsr" && strings.HasPrefix(q.Param, "?63") {
+			if r.Query == "decrqcra" && q.Query == "dsr" && strings.HasPrefix(q.Param, "?63") { //nolint:goconst // A query name, as the others are written.
 				return true
 			}
 			return q.Query == r.Query && (r.Param == "" || q.Param == r.Param)
