@@ -2,9 +2,9 @@
 // (https://getsteep.dev/).
 //
 //  1. The markdown outputs (llms.txt, llms-full.txt, /<page>.md) are generated with root-relative links
-//     (e.g. /steep/harnesses). Rewrite links to other pages to the absolute URL of their markdown version
-//     (/<page>.md, /index.md for the root), per https://llmstxt.org, so agents stay on markdown. Links to
-//     anything else get the absolute site URL.
+//     (e.g. /steep/harnesses), under headings with their page's URL. Rewrite both to the absolute URL of the
+//     page's markdown version (/<page>.md, /index.md for the root), per https://llmstxt.org, so agents stay on
+//     markdown. Links to anything else get the absolute site URL.
 //  2. Validate every internal link, #fragment, and image in the generated HTML.
 //  3. Check that every page, the 404 page included, has the go-import and go-source meta tags in its <head>, since
 //     those are what resolve the getsteep.dev/steep Go import paths.
@@ -38,14 +38,16 @@ function toAbsolute(href: string, source: string) {
     return `${SITE}${path}${frag}`;
 }
 
+/** A page's heading, "# Title (https://getsteep.dev/path)". */
+const pageHeading = new RegExp(`^(# .+) \\(${SITE}(/[^)]*)\\)$`, "gm");
+
 for (const file of files.filter((f) => f.endsWith(".md") || /llms(-full)?\.txt$/.test(f))) {
     const source = file.slice(OUT.length);
     const src = readFileSync(file, "utf8");
     const out = src
         // markdown links, [text](/path#frag)
         .replace(/\]\((\/(?!\/)[^)\s]*)\)/g, (_, href: string) => `](${toAbsolute(href, source)})`)
-        // llms-full.txt page headings, "# Title (/path)"
-        .replace(/^(# .+) \((\/[^)]*)\)$/gm, (_, title: string, href: string) => `${title} (${toAbsolute(href, source)})`);
+        .replace(pageHeading, (_, title: string, href: string) => `${title} (${toAbsolute(href, source)})`);
     if (out !== src) writeFileSync(file, out);
 }
 

@@ -1,7 +1,6 @@
 "use client";
 
-import { useDocsSearch } from "fumadocs-core/search/client";
-import { flexsearchStaticClient } from "fumadocs-core/search/client/flexsearch-static";
+import { type FlexsearchStaticOptions, useFlexsearchStatic } from "fumadocs-core/search/client/flexsearch-static";
 import {
     SearchDialogClose,
     SearchDialogContent,
@@ -27,13 +26,11 @@ const TAGS = [
 ];
 
 /** The site's search, with a filter for the section to look in. */
-export function SearchDialog(props: SharedProps) {
+export function SearchDialog({ from, locale, ...props }: SharedProps & FlexsearchStaticOptions) {
     const [tag, setTag] = useState(ALL);
-    const { search, setSearch, query } = useDocsSearch({
-        client: flexsearchStaticClient({ from: "/api/search", tag: tag === ALL ? undefined : tag }),
-    });
+    const search = useFlexsearchStatic({ from, locale, tag: tag === ALL ? undefined : tag });
     return (
-        <Dialog search={search} onSearchChange={setSearch} isLoading={query.isLoading} {...props}>
+        <Dialog {...search} {...props}>
             <SearchDialogOverlay />
             <SearchDialogContent>
                 <SearchDialogHeader>
@@ -41,7 +38,7 @@ export function SearchDialog(props: SharedProps) {
                     <SearchDialogInput />
                     <SearchDialogClose />
                 </SearchDialogHeader>
-                <SearchDialogList items={query.data !== "empty" ? query.data : null} />
+                <SearchDialogList />
                 <SearchDialogFooter>
                     <TagsList tag={tag} onTagChange={(v) => setTag(v ?? ALL)}>
                         {TAGS.map(({ value, label }) => (

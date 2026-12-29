@@ -1,11 +1,11 @@
 import { Children, isValidElement, type ComponentProps, type ReactNode } from "react";
-import defaultMdxComponents, { createRelativeLink } from "fumadocs-ui/mdx";
+import defaultMdxComponents from "fumadocs-ui/mdx";
 import { Callout as FDCallout } from "fumadocs-ui/components/callout";
 import { Card as FDCard, Cards as FDCards } from "fumadocs-ui/components/card";
 import { Step as FDStep, Steps as FDSteps } from "fumadocs-ui/components/steps";
 import { Tab as FDTab, Tabs as FDTabs } from "fumadocs-ui/components/tabs";
-import type { AppContext, AppShape } from "fumapress";
 import { asMarkdown, md } from "fumapress/markdown";
+import type { MDXComponents } from "mdx/types";
 import { PeleError, render } from "pele";
 import { BenchCharts } from "./bench-charts";
 import { Cells } from "./cells";
@@ -109,26 +109,23 @@ function hash(s: string) {
     return (h >>> 0).toString(36);
 }
 
-export async function getMdxComponents<C extends AppShape>(this: AppContext<C>, page: C["page"]) {
-    return {
-        ...defaultMdxComponents,
-        a: createRelativeLink(await this.getLoader(), page),
-        Callout,
-        Card,
-        Cards,
-        Step,
-        Steps,
-        Tab,
-        Tabs,
-        Mermaid,
-        BenchCharts,
-        Cells,
-        Configurator,
-        Demo,
-        DemoGrid,
-        ThemeGrid,
-        FlagPreview,
-        FormatTable,
-        SettleDiagram,
-    };
-}
+export default {
+    ...defaultMdxComponents,
+    Callout,
+    Card,
+    Cards,
+    Step,
+    Steps,
+    Tab,
+    Tabs,
+    Mermaid,
+    BenchCharts,
+    Cells,
+    Configurator,
+    Demo,
+    DemoGrid,
+    ThemeGrid,
+    FlagPreview,
+    FormatTable,
+    SettleDiagram,
+} satisfies MDXComponents;

@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
+import type { WakuRouteConfig } from "fumapress";
 import { Link } from "fumapress/client";
 import { asMarkdown, md } from "fumapress/markdown";
 import { CopyInstall } from "../components/copy-install.client";
@@ -164,8 +165,6 @@ The [inspector](${INSPECTOR_URL}) is a web page for stepping through the \`.cast
 
     return (
         <>
-            <title>steep: test what your terminal program actually draws</title>
-            <meta name="description" content={`${summary} ${noCgo}`} />
             <meta property="og:title" content="steep" />
             <meta property="og:description" content={tagline} />
 
@@ -340,4 +339,9 @@ The [inspector](${INSPECTOR_URL}) is a web page for stepping through the \`.cast
     );
 }
 
-export const getConfig = async () => ({ render: "static" });
+export function getConfig() {
+    return {
+        render: "static",
+        data: { title: "steep: test what your terminal program actually draws", description: `${summary} ${noCgo}` },
+    } satisfies WakuRouteConfig;
+}

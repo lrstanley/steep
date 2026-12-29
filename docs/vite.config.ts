@@ -5,7 +5,7 @@ import { fumadocsMdx } from "fumadocs-mdx/vite";
 
 // Served from Cloudflare (see wrangler.jsonc) at https://getsteep.dev/.
 export default defineConfig({
-  plugins: [press({ basePath: "/" }), fumadocsMdx(), tailwindcss()],
+  plugins: [press({ basePath: "/", components: "./src/components/mdx.tsx" }), fumadocsMdx(), tailwindcss()],
   server: {
     host: "0.0.0.0",
   },
