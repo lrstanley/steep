@@ -41,19 +41,6 @@ func isBoxDrawingRune(r rune) bool {
 	return r >= 0x2500 && r <= 0x257F
 }
 
-// IsBoxJunctionRune reports corner, tee, and cross box-drawing runes whose
-// continuity comes from adjacent straight strokes rather than edge extension.
-func IsBoxJunctionRune(r rune) bool {
-	_, ok := BoxStrokeExtentsFromRune(r)
-	return ok
-}
-
-// isBoxDashRune reports dashed lines, whose gaps would close if their ink
-// were stretched to the cell edges.
-func isBoxDashRune(r rune) bool {
-	return r >= 0x2504 && r <= 0x250B || r >= 0x254C && r <= 0x254F
-}
-
 // BoxStrokeAxis classifies box-drawing ink orientation for dilation.
 type BoxStrokeAxis uint8
 
@@ -74,80 +61,44 @@ func boxStrokeAxisFromInk(ink image.Rectangle) BoxStrokeAxis {
 	return BoxStrokeBoth
 }
 
-// BoxStrokeExtents names which cell edges a junction glyph would reach when
-// extending ink-derived strokes. Used only for ambiguous non-junction glyphs.
-type BoxStrokeExtents struct {
+// boxStrokeExtents names which cell edges a half line reaches.
+type boxStrokeExtents struct {
 	Right, Left, Down, Up bool
-}
-
-// BoxStrokeExtentsFromRune returns edge extension directions for junction glyphs.
-func BoxStrokeExtentsFromRune(r rune) (BoxStrokeExtents, bool) {
-	switch {
-	case r >= 0x250C && r <= 0x250F, r == 0x2554, r == 0x256D:
-		return BoxStrokeExtents{Right: true, Down: true}, true // top-left
-	case r >= 0x2510 && r <= 0x2513, r == 0x2557, r == 0x256E:
-		return BoxStrokeExtents{Left: true, Down: true}, true // top-right
-	case r >= 0x2514 && r <= 0x2517, r == 0x255A, r == 0x2570:
-		return BoxStrokeExtents{Right: true, Up: true}, true // bottom-left
-	case r >= 0x2518 && r <= 0x251B, r == 0x255D, r == 0x256F:
-		return BoxStrokeExtents{Left: true, Up: true}, true // bottom-right
-	case r >= 0x251C && r <= 0x251F, r == 0x2555, r == 0x2560, r == 0x2561:
-		return BoxStrokeExtents{Right: true, Down: true, Up: true}, true // left tee
-	case r >= 0x2524 && r <= 0x2527, r == 0x2558, r == 0x2562, r == 0x2563:
-		return BoxStrokeExtents{Left: true, Down: true, Up: true}, true // right tee
-	case r >= 0x252C && r <= 0x252F, r == 0x2559, r == 0x2564, r == 0x2565:
-		return BoxStrokeExtents{Right: true, Left: true, Down: true}, true // top tee
-	case r >= 0x2534 && r <= 0x2538, r == 0x255B, r == 0x2566, r == 0x2567:
-		return BoxStrokeExtents{Right: true, Left: true, Up: true}, true // bottom tee
-	case r >= 0x253C && r <= 0x253F, r == 0x254B, r == 0x2568, r == 0x2569, r == 0x256A, r == 0x256B:
-		return BoxStrokeExtents{Right: true, Left: true, Down: true, Up: true}, true // cross
-	default:
-		return BoxStrokeExtents{}, false
-	}
 }
 
 // boxHalfLine returns the edges a half line (U+2574 through U+257F) reaches
 // and the axis it runs along. A half line stops at the cell center, so ink
 // alone cannot tell which edge it points to. The light and heavy pairs reach
 // both edges.
-func boxHalfLine(r rune) (BoxStrokeExtents, BoxStrokeAxis, bool) {
+func boxHalfLine(r rune) (boxStrokeExtents, BoxStrokeAxis, bool) {
 	switch r {
 	case '╴', '╸':
-		return BoxStrokeExtents{Left: true}, BoxStrokeHorizontal, true
+		return boxStrokeExtents{Left: true}, BoxStrokeHorizontal, true
 	case '╶', '╺':
-		return BoxStrokeExtents{Right: true}, BoxStrokeHorizontal, true
+		return boxStrokeExtents{Right: true}, BoxStrokeHorizontal, true
 	case '╵', '╹':
-		return BoxStrokeExtents{Up: true}, BoxStrokeVertical, true
+		return boxStrokeExtents{Up: true}, BoxStrokeVertical, true
 	case '╷', '╻':
-		return BoxStrokeExtents{Down: true}, BoxStrokeVertical, true
+		return boxStrokeExtents{Down: true}, BoxStrokeVertical, true
 	case '╼', '╾':
-		return BoxStrokeExtents{Left: true, Right: true}, BoxStrokeHorizontal, true
+		return boxStrokeExtents{Left: true, Right: true}, BoxStrokeHorizontal, true
 	case '╽', '╿':
-		return BoxStrokeExtents{Up: true, Down: true}, BoxStrokeVertical, true
+		return boxStrokeExtents{Up: true, Down: true}, BoxStrokeVertical, true
 	}
-	return BoxStrokeExtents{}, 0, false
+	return boxStrokeExtents{}, 0, false
 }
 
-func boxStrokeExtentsFromInk(ref, ink image.Rectangle) BoxStrokeExtents {
-	if ref.Empty() {
-		ref = ink
+// boxStraightAxis returns the axis of a solid line that crosses the whole cell.
+// The two strokes of a double line can be about as tall as they are wide, so
+// ink alone cannot tell the axis.
+func boxStraightAxis(r rune) (BoxStrokeAxis, bool) {
+	switch r {
+	case '─', '━', '═':
+		return BoxStrokeHorizontal, true
+	case '│', '┃', '║':
+		return BoxStrokeVertical, true
 	}
-	cx := (ink.Min.X + ink.Max.X) / 2
-	cy := (ink.Min.Y + ink.Max.Y) / 2
-	midX := ref.Min.X + ref.Dx()/2
-	midY := ref.Min.Y + ref.Dy()/2
-	var ext BoxStrokeExtents
-	if cx <= midX {
-		ext.Right = true
-	} else {
-		ext.Left = true
-	}
-	if cy <= midY {
-		ext.Down = true
-	} else {
-		ext.Up = true
-	}
-	return ext
+	return 0, false
 }
 
 // boxVerticalOverlapTop is the upward extension for straight vertical strokes so
@@ -161,7 +112,7 @@ func boxVerticalExtendMinY(area image.Rectangle) int {
 	return area.Min.Y
 }
 
-func extendBoxBothInk(area, ink image.Rectangle, ext BoxStrokeExtents) image.Rectangle {
+func extendBoxBothInk(area, ink image.Rectangle, ext boxStrokeExtents) image.Rectangle {
 	out := ink
 	if ext.Right {
 		out.Max.X = area.Max.X
@@ -178,24 +129,13 @@ func extendBoxBothInk(area, ink image.Rectangle, ext BoxStrokeExtents) image.Rec
 	return out
 }
 
-// ExtendBoxInkToEdges stretches box ink bounds to the cell edges for the
-// given stroke axis. r identifies junction glyphs; ref is the glyph draw
-// bounds used when rune semantics are unavailable.
-func ExtendBoxInkToEdges(area, ink image.Rectangle, axis BoxStrokeAxis, r rune, ref image.Rectangle) image.Rectangle {
-	switch axis {
-	case BoxStrokeVertical:
+// ExtendBoxInkToEdges stretches the ink bounds of a straight line to the cell
+// edges along axis.
+func ExtendBoxInkToEdges(area, ink image.Rectangle, axis BoxStrokeAxis) image.Rectangle {
+	if axis == BoxStrokeVertical {
 		return image.Rect(ink.Min.X, boxVerticalExtendMinY(area), ink.Max.X, area.Max.Y)
-	case BoxStrokeHorizontal:
-		return image.Rect(area.Min.X, ink.Min.Y, area.Max.X, ink.Max.Y)
-	case BoxStrokeBoth:
-		ext, ok := BoxStrokeExtentsFromRune(r)
-		if !ok {
-			ext = boxStrokeExtentsFromInk(ref, ink)
-		}
-		return extendBoxBothInk(area, ink, ext)
-	default:
-		return ink
 	}
+	return image.Rect(area.Min.X, ink.Min.Y, area.Max.X, ink.Max.Y)
 }
 
 // BoxGlyphDilateRadius returns horizontal and vertical dilation radii for box ink.
@@ -231,12 +171,14 @@ func buildBoxGlyphMask(face font.Face, dot fixed.Point26_6, area image.Rectangle
 	}
 
 	thickness := metrics.BoxThickness.Int()
-	axis := boxStrokeAxisFromInk(ink)
+	ext, halfAxis, half := boxHalfLine(r)
+	axis, straight := boxStraightAxis(r)
 
-	// Junction glyphs render the font shape only; adjacent straight strokes
-	// extend into this cell for continuity. Dashed lines keep their gaps.
-	if IsBoxJunctionRune(r) || isBoxDashRune(r) {
-		rx, ry := boxGlyphDilateRadius(axis, ink, thickness)
+	// Only straight and half lines stretch to the cell edges. Everything else
+	// renders the font shape: junctions meet the straight strokes around them,
+	// dashed lines keep their gaps, and diagonals their slope.
+	if !half && !straight {
+		rx, ry := boxGlyphDilateRadius(boxStrokeAxisFromInk(ink), ink, thickness)
 		var out boxGlyphMask
 		if rx == 0 && ry == 0 {
 			out = boxGlyphMask{dr: dr, alpha: alphaImg}
@@ -253,15 +195,14 @@ func buildBoxGlyphMask(face font.Face, dot fixed.Point26_6, area image.Rectangle
 	absInk := ink.Add(dr.Min)
 	var extendedInk image.Rectangle
 	var extendedAlpha *image.Alpha
-	if ext, lineAxis, half := boxHalfLine(r); half {
+	if half {
 		// A heavy half line can be about as wide as it is tall, so take the
 		// axis from the rune. It also keeps dilation to the stroke's width.
-		axis = lineAxis
+		axis = halfAxis
 		extendedInk = extendBoxBothInk(area, absInk, ext)
-		out := image.NewAlpha(image.Rect(0, 0, extendedInk.Dx(), extendedInk.Dy()))
-		extendedAlpha = extendBoxAlphaTowards(out, area, dr, alphaImg, ink, ext, extendedInk)
+		extendedAlpha = extendBoxAlphaTowards(area, dr, alphaImg, ink, ext, extendedInk)
 	} else {
-		extendedInk = ExtendBoxInkToEdges(area, absInk, axis, r, dr)
+		extendedInk = ExtendBoxInkToEdges(area, absInk, axis)
 		extendedAlpha = extendBoxAlphaToEdges(area, dr, alphaImg, ink, axis, extendedInk)
 	}
 
@@ -284,31 +225,29 @@ func extendBoxAlphaToEdges(area, dr image.Rectangle, alphaImg *image.Alpha, ink 
 	absInk := ink.Add(dr.Min)
 	out := image.NewAlpha(image.Rect(0, 0, extendedInk.Dx(), extendedInk.Dy()))
 
-	switch axis {
-	case BoxStrokeBoth:
-		return extendBoxAlphaTowards(out, area, dr, alphaImg, ink, boxStrokeExtentsFromInk(dr, absInk), extendedInk)
-	case BoxStrokeVertical:
+	if axis == BoxStrokeVertical {
 		for x := absInk.Min.X; x < absInk.Max.X; x++ {
 			a := boxColumnMaxAlpha(alphaImg, ink, x-dr.Min.X)
 			for y := boxVerticalExtendMinY(area); y < area.Max.Y; y++ {
 				boxSetAlpha(out, extendedInk, x, y, a)
 			}
 		}
-	case BoxStrokeHorizontal:
-		for y := absInk.Min.Y; y < absInk.Max.Y; y++ {
-			a := boxRowMaxAlpha(alphaImg, ink, y-dr.Min.Y)
-			for x := area.Min.X; x < area.Max.X; x++ {
-				boxSetAlpha(out, extendedInk, x, y, a)
-			}
+		return out
+	}
+	for y := absInk.Min.Y; y < absInk.Max.Y; y++ {
+		a := boxRowMaxAlpha(alphaImg, ink, y-dr.Min.Y)
+		for x := area.Min.X; x < area.Max.X; x++ {
+			boxSetAlpha(out, extendedInk, x, y, a)
 		}
 	}
 	return out
 }
 
-// extendBoxAlphaTowards copies the glyph's ink into out, which covers
-// extendedInk, and extends its strokes to the cell edges ext names.
-func extendBoxAlphaTowards(out *image.Alpha, area, dr image.Rectangle, alphaImg *image.Alpha, ink image.Rectangle, ext BoxStrokeExtents, extendedInk image.Rectangle) *image.Alpha {
+// extendBoxAlphaTowards returns the glyph's ink over extendedInk, with its
+// strokes extended to the cell edges ext names.
+func extendBoxAlphaTowards(area, dr image.Rectangle, alphaImg *image.Alpha, ink image.Rectangle, ext boxStrokeExtents, extendedInk image.Rectangle) *image.Alpha {
 	absInk := ink.Add(dr.Min)
+	out := image.NewAlpha(image.Rect(0, 0, extendedInk.Dx(), extendedInk.Dy()))
 	for y := ink.Min.Y; y < ink.Max.Y; y++ {
 		for x := ink.Min.X; x < ink.Max.X; x++ {
 			boxSetAlpha(out, extendedInk, x+dr.Min.X, y+dr.Min.Y, alphaImg.AlphaAt(x, y).A)
