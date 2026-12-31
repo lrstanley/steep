@@ -5,9 +5,10 @@
 package vt
 
 import (
-	"bytes"
+	"encoding/binary"
 	"image"
 	"image/color"
+	"slices"
 	"unicode/utf8"
 
 	"getsteep.dev/steep/reel/vt/internal/wasmvt"
@@ -29,8 +30,7 @@ var asciiRunes = func() (runes [128]string) {
 // (GhosttyCell). Graphemes, styles, and links are a second query
 // through GhosttyRenderStateRowCells, and only for cells whose word
 // says they need it. Copies leave Wasm before the next allocating call.
-// Each viewport row keeps its last CELLS_RAW copy so an unchanged row
-// is not unpacked again. Layout constants are the generated names in wasmvt.
+// Layout constants are the generated names in wasmvt.
 
 // screenLocked returns the frozen frame during a synchronized-output
 // hold. Otherwise it refreshes from the render state.
@@ -52,8 +52,8 @@ func (t *Terminal) captureFrame() (*Buffer, Cursor) {
 }
 
 // refreshLocked pulls GhosttyRenderState into t.grid. The caller holds
-// the terminal lock. A full dirty flag of 1 skips clean rows. A row
-// whose GhosttyCell words match the cached copy is left clean as well.
+// the terminal lock. A partial dirty flag skips clean rows. A row
+// whose cells decode to what the grid has is left clean as well.
 // The row iterator handle is passed by pointer in scratch. Failure leaves
 // the previous grid in place.
 func (t *Terminal) refreshLocked() *Buffer {
@@ -61,7 +61,6 @@ func (t *Terminal) refreshLocked() *Buffer {
 	if rc := t.mod.Xghostty_render_state_update(t.render, t.term); rc != 0 && t.grid == nil {
 		t.grid = NewBuffer(t.cols, t.rows)
 		t.grid.cellSize = image.Pt(int(t.cellW), int(t.cellH))
-		t.invalidateRowWords()
 		t.gridFresh = true
 		return t.grid
 	}
@@ -72,6 +71,7 @@ func (t *Terminal) refreshLocked() *Buffer {
 		if t.refreshImagesLocked() {
 			t.grid.AdvanceGeneration()
 		}
+		t.readCursorLocked()
 		t.gridFresh = true
 		t.alt = t.activeAlt()
 		return t.grid
@@ -79,7 +79,7 @@ func (t *Terminal) refreshLocked() *Buffer {
 	if !same {
 		t.grid = NewBuffer(t.cols, t.rows)
 		t.grid.cellSize = image.Pt(int(t.cellW), int(t.cellH))
-		t.invalidateRowWords()
+		dirty = wasmvt.RenderStateDirtyFull // The new grid has no rows yet.
 	} else {
 		t.grid.ClearDirty()
 	}
@@ -90,7 +90,6 @@ func (t *Terminal) refreshLocked() *Buffer {
 		t.gridFresh = true
 		return t.grid
 	}
-	t.prepareRowWords()
 	changed := false
 	for t.mod.Xghostty_render_state_row_iterator_next(t.rowsIt) != 0 {
 		y := int(t.rowI32(wasmvt.RenderStateRowDataViewportY))
@@ -98,17 +97,19 @@ func (t *Terminal) refreshLocked() *Buffer {
 			continue
 		}
 		rowDirty := t.rowBool(wasmvt.RenderStateRowDataDirty)
-		if dirty == 1 && !rowDirty {
+		if dirty == wasmvt.RenderStateDirtyPartial && !rowDirty {
 			continue
 		}
-		// Before decodeRow, which skips a row whose cells are unchanged:
-		// writing past a full row wraps it without changing its cells.
+		// Even if the cells are unchanged: writing past a full row wraps it
+		// without changing them.
 		t.grid.SetWrapped(y, t.rowWrapped())
 		if t.decodeRow(y) && y < len(t.grid.Dirty) {
 			t.grid.Dirty[y] = true
 			changed = true
 		}
 	}
+	// The rows are read. Without this they stay dirty for every later refresh.
+	t.mod.Xghostty_render_state_clean(t.render)
 	// A following refresh may ClearDirty before anyone draws. The
 	// generation still tells that draw the cells are new.
 	if t.refreshImagesLocked() || changed {
@@ -123,11 +124,12 @@ func (t *Terminal) refreshLocked() *Buffer {
 // decodeRow copies CELLS_RAW for viewport row y out of Wasm, then
 // fills grapheme, style, and hyperlink data for cells that need it.
 // The raw pointer is only valid until the next render-state call, so
-// the words are copied into t.rawRow first. When those words match the
-// copy kept for this row, the grid row is already current and decodeRow
-// reports false so the caller leaves the row not dirty. A true result
-// means the row was unpacked, or the read failed, and the caller marks
-// the row dirty.
+// the words are copied into t.rawRow first. It reports whether the row's
+// cells changed, or the read failed, and the caller marks the row dirty.
+//
+// The cells are compared, not their words, as what a word stands for can
+// change while the word does not: it has the first codepoint of a grapheme,
+// a bit for a link, and a style id that is reused once no cell has it.
 func (t *Terminal) decodeRow(y int) bool {
 	view := t.scratch
 	t.mod.Zero(view, 8)
@@ -143,35 +145,28 @@ func (t *Terminal) decodeRow(y int) bool {
 	}
 	t.rawRow = t.rawRow[:n*8]
 	copy(t.rawRow, t.mod.Slice(ptr, n*8))
-	raw := t.rawRow
-	if t.rowCached(y, raw) {
-		return false
-	}
+	row := t.grid.cells[y*t.grid.width:][:n]
+	t.rowPrev = append(t.rowPrev[:0], row...)
 	if cap(t.rowFlags) < n {
 		t.rowFlags = make([]byte, n)
 	}
 	t.rowFlags = t.rowFlags[:n]
 	var needs byte
-	for i := range n {
-		cell := t.grid.CellAt(i, y)
-		if cell == nil {
-			t.rowFlags[i] = 0
-			continue
-		}
-		f := rawCell(raw[i*8:i*8+8], cell)
+	for i := range row {
+		f := rawCell(t.rawRow[i*8:], &row[i])
 		t.rowFlags[i] = f
 		needs |= f
 	}
 	if needs != 0 && !t.decodeRowCells(y, n) {
 		return true
 	}
-	t.storeRowWords(y, raw)
-	return true
+	return !slices.Equal(t.rowPrev, row)
 }
 
 // decodeRowCells reads the graphemes, styles, and links of the first n cells
 // of row y whose words in t.rowFlags say they have them. It reports false
-// if the read failed.
+// if the read failed. A style id means one style within a row, so a run of
+// cells with the same id reads it once.
 func (t *Terminal) decodeRowCells(y, n int) bool {
 	t.mod.SetI32(t.scratch, 0, t.cells)
 	if err := wasmvt.Result("row cells", t.mod.Xghostty_render_state_row_get(
@@ -181,6 +176,10 @@ func (t *Terminal) decodeRowCells(y, n int) bool {
 	}
 	for x := range n {
 		flags := t.rowFlags[x]
+		if flags&flagStyled != 0 && x > 0 && rawStyleID(t.rawRow[x*8:]) == rawStyleID(t.rawRow[(x-1)*8:]) {
+			t.grid.CellAt(x, y).Style = t.grid.CellAt(x-1, y).Style
+			flags &^= flagStyled
+		}
 		if flags == 0 {
 			continue
 		}
@@ -205,50 +204,6 @@ func (t *Terminal) decodeRowCells(y, n int) bool {
 	return true
 }
 
-func (t *Terminal) invalidateRowWords() {
-	for i := range t.rowWordsN {
-		t.rowWordsN[i] = -1
-	}
-}
-
-func (t *Terminal) prepareRowWords() {
-	need := t.rows * t.cols * 8
-	if len(t.rowWords) == need && len(t.rowWordsN) == t.rows {
-		return
-	}
-	t.rowWords = make([]byte, need)
-	t.rowWordsN = make([]int, t.rows)
-	for i := range t.rowWordsN {
-		t.rowWordsN[i] = -1
-	}
-}
-
-func (t *Terminal) rowCached(y int, raw []byte) bool {
-	if y < 0 || y >= len(t.rowWordsN) || t.rowWordsN[y] != len(raw) {
-		return false
-	}
-	off := y * t.cols * 8
-	end := off + len(raw)
-	if off < 0 || end > len(t.rowWords) {
-		return false
-	}
-	return bytes.Equal(t.rowWords[off:end], raw)
-}
-
-func (t *Terminal) storeRowWords(y int, raw []byte) {
-	t.prepareRowWords()
-	if y < 0 || y >= len(t.rowWordsN) {
-		return
-	}
-	off := y * t.cols * 8
-	end := off + len(raw)
-	if off < 0 || end > len(t.rowWords) {
-		return
-	}
-	copy(t.rowWords[off:end], raw)
-	t.rowWordsN[y] = len(raw)
-}
-
 // Flag bits for one GhosttyCell word. They live in a side buffer so
 // decode does not store a Cell twice.
 const (
@@ -261,17 +216,21 @@ const (
 	flagLink
 )
 
+// rawStyleID returns the style id of the GhosttyCell word b starts with, 0
+// for no style.
+func rawStyleID(b []byte) uint64 {
+	return binary.LittleEndian.Uint64(b) >> 26 & 0xffff
+}
+
 // rawCell unpacks one GhosttyCell word into dst. The bit layout is the
 // packed manifest type: content tag in bits 0-1, 24 bits of content,
 // 16-bit style id, 2-bit wide flag, and a link bit. Tag 1 means the
 // codepoint is incomplete and cellUTF8 must load the grapheme cluster.
 // The returned flags are flagGrapheme, flagStyled, and flagLink.
 func rawCell(b []byte, dst *Cell) byte {
-	v := uint64(b[0]) | uint64(b[1])<<8 | uint64(b[2])<<16 | uint64(b[3])<<24 |
-		uint64(b[4])<<32 | uint64(b[5])<<40 | uint64(b[6])<<48 | uint64(b[7])<<56
+	v := binary.LittleEndian.Uint64(b)
 	tag := v & 0x3
 	content := (v >> 2) & 0xffffff
-	styleID := (v >> 26) & 0xffff
 	wide := (v >> 42) & 0x3
 	cp := rune(content & 0x1fffff)
 	var flags byte
@@ -299,7 +258,10 @@ func rawCell(b []byte, dst *Cell) byte {
 		} else {
 			var buf [4]byte
 			n := utf8.EncodeRune(buf[:], cp)
-			text = string(buf[:n])
+			// Keep the cell's string if it is the same, to not allocate one.
+			if text = dst.Content; text != string(buf[:n]) {
+				text = string(buf[:n])
+			}
 		}
 		if tag == 1 {
 			flags |= flagGrapheme
@@ -311,7 +273,7 @@ func rawCell(b []byte, dst *Cell) byte {
 		text = " "
 		bg = color.NRGBA{R: uint8(content & 0xff), G: uint8(content >> 8 & 0xff), B: uint8(content >> 16 & 0xff), A: 0xff}
 	}
-	if styleID != 0 {
+	if rawStyleID(b) != 0 {
 		flags |= flagStyled
 	}
 	*dst = Cell{Content: text, Width: width, Style: Style{Bg: bg}}

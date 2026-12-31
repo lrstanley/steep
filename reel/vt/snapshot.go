@@ -296,7 +296,6 @@ func (t *Terminal) Restore(s *Snapshot) error {
 	}
 	t.grid = nil
 	t.gridFresh = false
-	t.invalidateRowWords()
 	t.paletteFresh = false
 	t.glyphs, t.glyphsGen, t.glyphsFresh = nil, 0, false
 	t.outputSeq++

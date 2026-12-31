@@ -125,14 +125,10 @@ type Terminal struct {
 	outputSeq uint64
 	// rawRow is scratch for one viewport row of GhosttyCell words.
 	// rowFlags is one flag byte per cell in that row (grapheme, style, link).
-	// rowWords is the last words copied for every viewport row of the
-	// current grid, cols*8 bytes each. rowWordsN is the cached byte length
-	// of each row, or -1 when that row has not been decoded into this grid.
-	// Resize and any replacement of grid storage clear rowWordsN.
-	rawRow    []byte
-	rowFlags  []byte
-	rowWords  []byte
-	rowWordsN []int
+	// rowPrev is scratch for the cells a row had before it was decoded.
+	rawRow   []byte
+	rowFlags []byte
+	rowPrev  []Cell
 	// callbacksOn is true after installCallbacks. The table entries stay
 	// for the life of the module, including while the instance is pooled.
 	// callbackIdx pairs each effect's GhosttyTerminalOption with its table
@@ -292,7 +288,6 @@ func (t *Terminal) resetStateLocked() {
 	t.setProgramStatusesLocked(nil, false)
 	t.resizeOK = false
 	t.grid = nil
-	t.invalidateRowWords()
 	t.gridFresh = false
 	t.paletteFresh = false
 	t.glyphsFresh = false
@@ -325,9 +320,6 @@ func (t *Terminal) resizeLocked(cols, rows int) error {
 	rc := t.mod.Xghostty_terminal_resize(t.term, wasmvt.Int32(cols), wasmvt.Int32(rows), wasmvt.AsI32(t.cellW), wasmvt.AsI32(t.cellH))
 	if err := wasmvt.Result("resize", rc); err != nil {
 		return err
-	}
-	if cols != t.cols || rows != t.rows {
-		t.invalidateRowWords()
 	}
 	t.cols, t.rows = cols, rows
 	return nil
