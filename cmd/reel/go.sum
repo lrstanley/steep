@@ -1,9 +1,9 @@
 charm.land/lipgloss/v2 v2.1.2 h1:Yn5v1rTYVlN1k6apXQYuB/o7aObdOO+688L/kEaS9BU=
 charm.land/lipgloss/v2 v2.1.2/go.mod h1:1FNoEkJ4loqrPl73Ck7ldMfcPPnT7Xv1faZTTfFtR+Q=
-getsteep.dev/steep/reel v0.0.0-alpha.22 h1:Ub+STTXqhAO6sNeV3uHaCAQvuf2h3obf9NixZSXEQdU=
-getsteep.dev/steep/reel v0.0.0-alpha.22/go.mod h1:QPlYvAOLiIwVK6DTGwGIjEFqTvR1Gf53HQsZfzEZu1A=
-getsteep.dev/steep/reel/sink/native v0.0.0-alpha.22 h1:5W4qhs/mKWhf+CdL4+i9DwLncGTsLtb1Ik2VbaF5b5U=
-getsteep.dev/steep/reel/sink/native v0.0.0-alpha.22/go.mod h1:0u751hbhb3FGRGSt0wI7YRvFPDWTj9HVajpiDuvgQfE=
+getsteep.dev/steep/reel v0.0.0-alpha.23 h1:DKz/2ICcxHgtRUpggJdhKuMrmdFowZQi2tIMAcYQ99A=
+getsteep.dev/steep/reel v0.0.0-alpha.23/go.mod h1:QPlYvAOLiIwVK6DTGwGIjEFqTvR1Gf53HQsZfzEZu1A=
+getsteep.dev/steep/reel/sink/native v0.0.0-alpha.23 h1:9eDqoYv5rV+6vMAsgjo2Zf7s2QkXIpBer1XzU+mW+tA=
+getsteep.dev/steep/reel/sink/native v0.0.0-alpha.23/go.mod h1:ZjC8OZogm/uXTqtY79TWEfumJXe7wNrT8r5gLh3DHm0=
 github.com/alecthomas/assert/v2 v2.11.0 h1:2Q9r3ki8+JYXvGsDyBXwH3LcJ+WK5D0gc5E8vS6K3D0=
 github.com/alecthomas/assert/v2 v2.11.0/go.mod h1:Bze95FyfUr7x34QZrjL+XP+0qgp/zg8yS+TtBj1WA3k=
 github.com/alecthomas/kong v1.17.0 h1:f52BVWChYMDkMkCoqkEWRuFOk/K4B5LO7xIijeLJRdk=
