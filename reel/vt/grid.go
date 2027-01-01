@@ -52,8 +52,9 @@ func (t *Terminal) captureFrame() (*Buffer, Cursor) {
 }
 
 // refreshLocked pulls GhosttyRenderState into t.grid. The caller holds
-// the terminal lock. A partial dirty flag skips clean rows. A row
-// whose cells decode to what the grid has is left clean as well.
+// the terminal lock. Only rows the render state has dirty are read, which is
+// all of them for a new grid. A row whose cells decode to what the grid has is
+// left clean as well.
 // The row iterator handle is passed by pointer in scratch. Failure leaves
 // the previous grid in place.
 func (t *Terminal) refreshLocked() *Buffer {
@@ -64,24 +65,14 @@ func (t *Terminal) refreshLocked() *Buffer {
 		t.gridFresh = true
 		return t.grid
 	}
-	dirty := t.renderI32(wasmvt.RenderStateDataDirty)
-	same := t.grid != nil && t.grid.Width() == t.cols && t.grid.Height() == t.rows
-	if dirty == 0 && same {
+	if t.grid != nil && t.grid.Width() == t.cols && t.grid.Height() == t.rows {
 		t.grid.ClearDirty()
-		if t.refreshImagesLocked() {
-			t.grid.AdvanceGeneration()
-		}
-		t.readCursorLocked()
-		t.gridFresh = true
-		t.alt = t.activeAlt()
-		return t.grid
-	}
-	if !same {
+	} else {
 		t.grid = NewBuffer(t.cols, t.rows)
 		t.grid.cellSize = image.Pt(int(t.cellW), int(t.cellH))
-		dirty = wasmvt.RenderStateDirtyFull // The new grid has no rows yet.
-	} else {
-		t.grid.ClearDirty()
+		// The new grid has no rows yet, so every row has to be read.
+		t.mod.SetI32(t.scratch, 0, wasmvt.RenderStateDirtyFull)
+		t.mod.Xghostty_render_state_set(t.render, wasmvt.RenderStateOptionDirty, t.scratch)
 	}
 	t.mod.SetI32(t.scratch, 0, t.rowsIt)
 	if err := wasmvt.Result("row iterator", t.mod.Xghostty_render_state_get(
@@ -91,14 +82,12 @@ func (t *Terminal) refreshLocked() *Buffer {
 		return t.grid
 	}
 	changed := false
-	for t.mod.Xghostty_render_state_row_iterator_next(t.rowsIt) != 0 {
-		y := int(t.rowI32(wasmvt.RenderStateRowDataViewportY))
-		if y < 0 || y >= t.rows {
-			continue
-		}
-		rowDirty := t.rowBool(wasmvt.RenderStateRowDataDirty)
-		if dirty == wasmvt.RenderStateDirtyPartial && !rowDirty {
-			continue
+	for t.mod.Xghostty_render_state_row_iterator_next_dirty(t.rowsIt, t.scratch) != 0 {
+		// The iterator's position is the viewport row, as reel never asks
+		// for overscan.
+		y := int(t.mod.U16(t.scratch, 0))
+		if y >= t.rows {
+			break
 		}
 		// Even if the cells are unchanged: writing past a full row wraps it
 		// without changing them.
@@ -457,37 +446,6 @@ func (t *Terminal) readCursorLocked() {
 		cur.Shape = CursorBlock
 	}
 	t.gridCursor = cur
-}
-
-// renderI32 reads one i32 GhosttyRenderStateData value. A failed get
-// returns 0, which is also a valid dirty flag, so callers treat 0 as
-// "nothing new" rather than as an error.
-func (t *Terminal) renderI32(data int32) int32 {
-	t.mod.Zero(t.scratch, 4)
-	if t.mod.Xghostty_render_state_get(t.render, data, t.scratch) != 0 {
-		return 0
-	}
-	return t.mod.I32(t.scratch, 0)
-}
-
-// rowI32 reads one i32 GhosttyRenderStateRowData value from the
-// current iterator row. A failed get returns 0.
-func (t *Terminal) rowI32(data int32) int32 {
-	t.mod.Zero(t.scratch, 4)
-	if t.mod.Xghostty_render_state_row_get(t.rowsIt, data, t.scratch) != 0 {
-		return 0
-	}
-	return t.mod.I32(t.scratch, 0)
-}
-
-// rowBool reads a C bool GhosttyRenderStateRowData value. Ghostty
-// stores that bool as one byte.
-func (t *Terminal) rowBool(data int32) bool {
-	t.mod.Zero(t.scratch, 4)
-	if t.mod.Xghostty_render_state_row_get(t.rowsIt, data, t.scratch) != 0 {
-		return false
-	}
-	return t.mod.U8(t.scratch, 0) != 0
 }
 
 // rowWrapped reports whether the current iterator row is soft-wrapped,

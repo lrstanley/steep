@@ -78,6 +78,65 @@ func TestScreenStyleRuns(t *testing.T) {
 	}
 }
 
+// TestScreenPartialRefresh checks that a grid kept up to date one write at a
+// time, reading only the rows each one changed, is the grid a single read of
+// the same screen gives.
+func TestScreenPartialRefresh(t *testing.T) {
+	t.Parallel()
+	open := func() *Terminal {
+		term, err := testRuntime.Open(t.Context(), 20, 6)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = term.Close() })
+		return term
+	}
+	kept, fresh := open(), open()
+	both := func(name string, do func(*Terminal) error) {
+		t.Helper()
+		for _, term := range []*Terminal{kept, fresh} {
+			if err := do(term); err != nil {
+				t.Fatalf("%s: %v", name, err)
+			}
+		}
+		// A new grid is read in full, whatever the render state has dirty.
+		fresh.mu.Lock()
+		fresh.grid = nil
+		fresh.gridFresh = false
+		fresh.mu.Unlock()
+		got, want := kept.Screen(), fresh.Screen()
+		if got.Width() != want.Width() || got.Height() != want.Height() {
+			t.Fatalf("%s: size %dx%d, want %dx%d", name, got.Width(), got.Height(), want.Width(), want.Height())
+		}
+		for y := range want.Height() {
+			if got.Wrapped(y) != want.Wrapped(y) {
+				t.Errorf("%s: row %d wrapped = %v, want %v", name, y, got.Wrapped(y), want.Wrapped(y))
+			}
+			for x := range want.Width() {
+				if g, w := got.CellAt(x, y), want.CellAt(x, y); *g != *w {
+					t.Errorf("%s: cell %d,%d = %+v, want %+v", name, x, y, *g, *w)
+				}
+			}
+		}
+	}
+	write := func(s string) func(*Terminal) error {
+		return func(term *Terminal) error {
+			_, err := term.Write([]byte(s))
+			return err
+		}
+	}
+	both("fill", write("one\r\ntwo\r\nthree\r\nfour\r\nfive\r\nsix"))
+	both("first and last row", write("\x1b[1;1HA\x1b[6;1H\x1b[31mB\x1b[m"))
+	both("middle row", write("\x1b[3;5Hx"))
+	both("nothing", write(""))
+	both("wrap", write("\x1b[2;1H"+strings.Repeat("w", 25)))
+	both("scroll", write("\x1b[6;1H\r\nseven\r\neight"))
+	both("resize", func(term *Terminal) error { return term.Resize(24, 8) })
+	both("after resize", write("\x1b[8;1Hlast"))
+	both("alternate screen", write("\x1b[?1049h\x1b[4;4Halt"))
+	both("primary screen", write("\x1b[?1049l"))
+}
+
 func BenchmarkRepaintStyled(b *testing.B) {
 	line := "\x1b[1;32m" + strings.Repeat("x", 40) + "\x1b[0;44m" + strings.Repeat("y", 40) + "\x1b[m"
 	screen := "\x1b[H" + strings.Repeat(line+"\r\n", 23) + line
