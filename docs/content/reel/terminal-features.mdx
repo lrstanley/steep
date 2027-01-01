@@ -50,6 +50,8 @@ A full reset clears `Title`, `WorkingDirectory`, `Bell`, `Progress`, `Notificati
 
 A color the program set with OSC 10, 11, or 12 comes first in `State` and in `OSC 10 ; ?`, ahead of one the host set with `Terminal.SetForeground`, `Terminal.SetDefaultForeground`, or the matching background and cursor methods. The host's applies again after OSC 110, 111, or 112.
 
+The same goes for the palette, which the host sets with `Terminal.SetDefaultPalette`, for all 256 colors or only some of them. It changes what `OSC 4 ; index ; ?` answers, and what OSC 104 resets to. It doesn't change how the terminal is drawn: `State.Palette` leaves it out, and the renderer has [a palette of its own](/reel/rendering#themes-and-palettes).
+
 ### OSC 9;4 progress
 
 `Progress` holds `Reported`, `State`, and `Percent`. `Percent` is -1 when the report left it out, except for state 1, which reads 0. `State.ShownProgress` returns nothing for `ProgressRemove`, and nothing once any OSC 7501 report has arrived, until the next full reset.
@@ -271,7 +273,7 @@ A session records each query as an annotation of kind `reel.query` (`reel.QueryK
 | `CSI ? u` | Kitty keyboard flags | `CSI ? 0 u` | `kitty_keyboard` | |
 | `OSC 10 ; ?`, `OSC 11 ; ?`, `OSC 12 ; ?` | Dynamic colors | `OSC 11 ; rgb:1111/1111/1111`, once the host or program has set that color | `osc_color` | `10`, `11`, `12` |
 | `OSC 13 ; ?` to `OSC 19 ; ?` | Dynamic colors | None | `osc_color` | `13` to `19` |
-| `OSC 4 ; 1 ; ?` | Palette color | `OSC 4 ; 1 ; rgb:cccc/6666/6666` | `osc_color` | `4` |
+| `OSC 4 ; 1 ; ?` | Palette color | `OSC 4 ; 1 ; rgb:cccc/6666/6666`, or the color the host or program has set | `osc_color` | `4` |
 | `OSC 52 ; c ; ?` | Clipboard read | `OSC 52 ; c ; base64`, from `Terminal.SetClipboard` | `osc52` | `c` |
 | `OSC 5522 ; type=read` | Kitty clipboard read | `OSC 5522 ; type=read:status=OK`, then the data and `status=DONE` | `kitty_clipboard` | |
 | `OSC 7501 ; ?` | Program status support | `OSC 7501 ; ?:states=...:kinds=...` | `program_status` | |

@@ -59,10 +59,10 @@ type State struct {
 	ReverseColors bool
 	// Palette is the indexed colors the program set with OSC 4 and has not
 	// reset with OSC 104, which the renderer draws over its own, or nil
-	// when there are none. A color set to the emulator's default for its
-	// index does not count. It may be shared with the emulator and other
-	// states and must not be modified: the emulator replaces it rather
-	// than changing it.
+	// when there are none. A color set to the default for its index, the
+	// emulator's or [Terminal.SetDefaultPalette]'s, does not count. It may
+	// be shared with the emulator and other states and must not be
+	// modified: the emulator replaces it rather than changing it.
 	Palette *Palette
 	// Glyphs is the glyphs the program registered with the Glyph Protocol,
 	// which the renderer draws for their runes, or nil when there are none.

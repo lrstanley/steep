@@ -39,6 +39,47 @@ func samePalette(a, b *Palette) bool {
 	return a == b || (a != nil && b != nil && *a == *b)
 }
 
+// SetDefaultPalette sets the indexed colors the program has not set itself,
+// which it is told when it asks with OSC 4 ; n ; ?. It replaces the last
+// palette set here: an index p has no color for is the emulator's own, and
+// nil clears them all. p is copied, and alpha is ignored. A color the program
+// set with OSC 4 stays in front of the host's until the program resets it
+// with OSC 104. An error, as when the emulator is out of memory, may leave
+// the host's cleared.
+//
+// It does not change what is drawn. Cells hold the index, and [State.Palette]
+// only the program's colors, so a drawer maps the rest with a palette of its
+// own, which should have the same colors.
+//
+// The program is not told of a change. One that enabled mode 2031 may ask
+// again after the report [Terminal.SetDefaultBackground] sends, so when
+// changing both, set the palette first.
+func (t *Terminal) SetDefaultPalette(p *Palette) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.idle {
+		return errClosed
+	}
+	t.paletteFresh = false
+	// Null is the emulator's own palette, which fills in what p leaves out.
+	if err := t.mod.SetOption(t.term, wasmvt.TerminalOptionColorPalette, 0); err != nil || p == nil {
+		return err
+	}
+	if err := t.mod.Get(t.term, wasmvt.TerminalDataColorPaletteDefault, t.scratch); err != nil {
+		return err
+	}
+	rgb := t.mod.Slice(t.scratch, paletteSize)
+	for i := range 256 {
+		if c, ok := p.Color(uint8(i)); ok {
+			rgb[i*3], rgb[i*3+1], rgb[i*3+2] = c.R, c.G, c.B
+		}
+	}
+	return t.mod.SetOption(t.term, wasmvt.TerminalOptionColorPalette, t.scratch)
+}
+
+// paletteSize is the size of a GhosttyColorRgb[256] in bytes.
+const paletteSize = 256 * wasmvt.SizeColorRgb
+
 // paletteLocked returns the indexed colors the program set with OSC 4 and has
 // not reset: those of the current palette that differ from the default one.
 // It is nil when there are none, and t.palette while they are unchanged, so
@@ -47,15 +88,14 @@ func (t *Terminal) paletteLocked() *Palette {
 	if t.paletteFresh {
 		return t.palette
 	}
-	const n = 256 * wasmvt.SizeColorRgb
-	cur, def := t.scratch, t.scratch+n
+	cur, def := t.scratch, t.scratch+paletteSize
 	// Both reads always succeed: a palette is never unset.
 	if t.mod.Get(t.term, wasmvt.TerminalDataColorPalette, cur) != nil ||
 		t.mod.Get(t.term, wasmvt.TerminalDataColorPaletteDefault, def) != nil {
 		return t.palette
 	}
 	t.paletteFresh = true
-	a, b := t.mod.Slice(cur, n), t.mod.Slice(def, n)
+	a, b := t.mod.Slice(cur, paletteSize), t.mod.Slice(def, paletteSize)
 	if bytes.Equal(a, b) {
 		t.palette = nil
 		return nil

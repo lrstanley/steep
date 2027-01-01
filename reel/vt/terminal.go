@@ -105,7 +105,7 @@ type Terminal struct {
 	prompts promptMarks
 	// palette is the last [Terminal.paletteLocked]. It is replaced, never
 	// changed in place, so a [State] can share it. paletteFresh is true
-	// while no write or reset could have changed it since.
+	// while no write, reset, or new default could have changed it since.
 	palette      *Palette
 	paletteFresh bool
 	// glyphs is the last [Terminal.glyphsLocked], read at the emulator's
@@ -925,7 +925,7 @@ func (t *Terminal) reapplyLocked() error {
 
 // clearPooledLocked drops what belongs to the previous checkout: the
 // checksum switches, the [WithUnknownSequence] and [WithControlStrings]
-// callbacks, the host colors,
+// callbacks, the host colors and palette,
 // and the colors the program set with OSC 10, 11, and 12, which a full
 // reset keeps. [Terminal.Reset] keeps the host options.
 func (t *Terminal) clearPooledLocked() {
@@ -939,6 +939,7 @@ func (t *Terminal) clearPooledLocked() {
 		wasmvt.TerminalOptionColorForeground,
 		wasmvt.TerminalOptionColorBackground,
 		wasmvt.TerminalOptionColorCursor,
+		wasmvt.TerminalOptionColorPalette,
 	} {
 		_ = t.mod.SetOption(t.term, opt, 0)
 	}

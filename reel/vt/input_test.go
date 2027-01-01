@@ -191,6 +191,7 @@ func TestHostColorsClearedOnCheckout(t *testing.T) {
 	if err = first.SetForeground(color.Gray{Y: 0x80}); err != nil {
 		t.Fatal(err)
 	}
+	setDefaultPalette(t, first, testPalette(red, 1, 2))
 	// Program-set colors are not the next checkout's either.
 	if _, err = first.Write([]byte("\x1b]10;#123456\x07\x1b]11;#654321\x07\x1b]12;#abcdef\x07\x1b]4;1;#010203\x07")); err != nil {
 		t.Fatal(err)
@@ -200,12 +201,18 @@ func TestHostColorsClearedOnCheckout(t *testing.T) {
 		t.Fatalf("HostColors = %v, %v, want gray and red", fg, bg)
 	}
 	_ = first.Close()
+	if err = first.SetDefaultPalette(nil); err == nil {
+		t.Error("SetDefaultPalette on a closed terminal succeeded")
+	}
 
 	second, err := rt.Open(ctx, 8, 2)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer second.Close()
+	if second != first {
+		t.Fatal("the terminal was not reused")
+	}
 	if fg2, bg2, cur := second.HostColors(); fg2 != nil || bg2 != nil || cur != nil {
 		t.Fatalf("reused terminal HostColors = %v, %v, %v, want nils", fg2, bg2, cur)
 	}
@@ -219,6 +226,7 @@ func TestHostColorsClearedOnCheckout(t *testing.T) {
 	if p := second.State().Palette; p != nil {
 		t.Fatalf("reused terminal palette = %v, want nil", p)
 	}
+	wantIndexed(t, second, 1, builtinRed)
 }
 
 // TestEncodeMouseHover checks motion with no button, after an event that had
