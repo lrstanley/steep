@@ -6,10 +6,13 @@ package wasmvt
 
 import (
 	"bytes"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
+	"io/fs"
 	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
 	"testing"
 )
 
@@ -31,21 +34,44 @@ func TestGhosttyRevMatchesBuild(t *testing.T) {
 	}
 }
 
+// TestExportsMatchCalls checks that the module is built with the libghostty-vt
+// functions this repository calls and no others, since each one adds generated
+// code.
+func TestExportsMatchCalls(t *testing.T) {
+	list, err := os.ReadFile("../../build/exports.list")
+	if err != nil {
+		t.Fatal(err)
+	}
+	listed := strings.Fields(string(list))
+
+	call := regexp.MustCompile(`\.X(ghostty_\w+)`)
+	var called []string
+	err = filepath.WalkDir("../..", func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || filepath.Ext(path) != ".go" || d.Name() == "vt.generated.go" {
+			return err
+		}
+		src, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		for _, m := range call.FindAllSubmatch(src, -1) {
+			called = append(called, string(m[1]))
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	slices.Sort(called)
+	called = slices.Compact(called)
+	if !slices.Equal(listed, called) {
+		t.Fatalf("build/exports.list does not match the calls; update it and run task vt:generate\nlisted: %q\ncalled: %q", listed, called)
+	}
+}
+
 func TestABIHashMatchesModule(t *testing.T) {
-	m := New()
-	ptr := m.Xghostty_type_json()
-	if ptr == 0 {
-		t.Fatal("null manifest")
-	}
-	mem := m.Memory()
-	start := int(uint32(ptr))
-	end := start
-	for end < len(mem) && mem[end] != 0 {
-		end++
-	}
-	sum := sha256.Sum256(mem[start:end])
-	if hex.EncodeToString(sum[:]) != ABIHash {
-		t.Fatal("ghostty_type_json changed; run go run ./cmd/genabi")
+	if got := uint64(New().Xghostty_type_json_hash()); got != ABIHash {
+		t.Fatalf("the module's type manifest hash is %#x, abi.gen.go's is %#x; run task vt:generate", got, ABIHash)
 	}
 	if SizeString != 8 || StringPtrOff != 0 || StringLenOff != 4 {
 		t.Fatalf("GhosttyString layout %d %d %d", SizeString, StringPtrOff, StringLenOff)

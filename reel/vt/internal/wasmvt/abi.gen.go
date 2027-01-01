@@ -9,14 +9,14 @@ package wasmvt
 // Layout of the libghostty-vt C ABI baked into this module.
 //
 // Source is ghostty_type_json (include/ghostty/vt/types.h), library
-// 1.1.0. ABIHash is the sha256 of that document. Regenerate from vt
-// with "go run ./cmd/genabi" after rebuilding vt.generated.go. These
-// are compile-time constants, so the host does not parse the manifest
+// 1.1.0. ABIHash is the FNV-1a 64 hash of that document, which the module
+// returns from ghostty_type_json_hash. Regenerate with "task vt:generate".
+// These are compile-time constants, so the host does not parse the manifest
 // at runtime.
 const (
 	ABISchema         = 1
 	ABILibraryVersion = "1.1.0"
-	ABIHash           = "c03199d545017bd253dc4827f9cd295f2bf8cb9c57dbabc84119dbeac53d0ad6"
+	ABIHash           = uint64(0xd0dd932f80068968)
 	ABIPointerSize    = 4
 	ABIUsizeSize      = 4
 	ABIMaxAlignment   = 16

@@ -2,25 +2,27 @@
 // this source code is governed by the MIT license that can be found in
 // the LICENSE file.
 
-// Command genabi writes abi.gen.go from the running libghostty-vt module.
+// Command genabi writes abi.gen.go from libghostty-vt's type manifest, the
+// document ghostty_type_json returns, which it reads from stdin.
 //
-// Run it from the vt directory, after vt.generated.go exists:
+// "task vt:generate" runs it. By hand, run it from the vt directory, after
+// vt.generated.go exists:
 //
-//	go run ./cmd/genabi
+//	go run ./cmd/genabi < ghostty-vt.json
 //
-// The generator imports internal/wasmvt and calls ghostty_type_json.
-// abi.gen.go is constants only, so the package does not import this
-// command and there is no cycle. vt.generated.go has to be built first.
+// The embedded module has only the manifest's hash, so that it doesn't carry
+// 76 KB nothing reads at run time. The image build/Dockerfile makes has the
+// manifest at /ghostty-vt.json. The generator refuses one whose hash is not
+// the module's.
 package main
 
 import (
 	"bytes"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json/v2"
-	"errors"
 	"fmt"
 	"go/format"
+	"hash/fnv"
+	"io"
 	"os"
 	"slices"
 	"strings"
@@ -33,8 +35,7 @@ import (
 const outPath = "internal/wasmvt/abi.gen.go"
 
 func main() {
-	raw := typeJSON(wasmvt.New())
-	sum := sha256.Sum256(raw)
+	raw, sum := readManifest()
 	var doc manifest
 	if err := json.Unmarshal(raw, &doc); err != nil {
 		fatal(err)
@@ -54,19 +55,19 @@ package wasmvt
 // Layout of the libghostty-vt C ABI baked into this module.
 //
 // Source is ghostty_type_json (include/ghostty/vt/types.h), library
-// %s. ABIHash is the sha256 of that document. Regenerate from vt
-// with "go run ./cmd/genabi" after rebuilding vt.generated.go. These
-// are compile-time constants, so the host does not parse the manifest
+// %s. ABIHash is the FNV-1a 64 hash of that document, which the module
+// returns from ghostty_type_json_hash. Regenerate with "task vt:generate".
+// These are compile-time constants, so the host does not parse the manifest
 // at runtime.
 const (
 	ABISchema         = %d
 	ABILibraryVersion = %q
-	ABIHash           = %q
+	ABIHash           = uint64(%#x)
 	ABIPointerSize    = %d
 	ABIUsizeSize      = %d
 	ABIMaxAlignment   = %d
 )
-`, header, doc.LibraryVersion, doc.Schema, doc.LibraryVersion, hex.EncodeToString(sum[:]), doc.ABI.PointerSize, doc.ABI.UsizeSize, doc.ABI.MaxAlign)
+`, header, doc.LibraryVersion, doc.Schema, doc.LibraryVersion, sum, doc.ABI.PointerSize, doc.ABI.UsizeSize, doc.ABI.MaxAlign)
 
 	names := make([]string, 0, len(doc.Types))
 	for name := range doc.Types {
@@ -156,18 +157,21 @@ func KeyByName(name string) int32 {
 	fmt.Fprintf(os.Stderr, "wrote %s (%d bytes, %d types)\n", outPath, len(formatted), len(names))
 }
 
-func typeJSON(m *wasmvt.Module) []byte {
-	ptr := m.Xghostty_type_json()
-	if ptr == 0 {
-		fatal(errors.New("ghostty_type_json returned null"))
+// readManifest returns the manifest on stdin and its hash, which has to be the
+// one the module was built with.
+func readManifest() (raw []byte, sum uint64) {
+	raw, err := io.ReadAll(os.Stdin)
+	if err != nil {
+		fatal(err)
 	}
-	mem := m.Memory()
-	start := int(uint32(ptr)) //nolint:gosec // G115: wasm byte offset
-	end := start
-	for end < len(mem) && mem[end] != 0 {
-		end++
+	hash := fnv.New64a()
+	_, _ = hash.Write(raw)
+	sum = hash.Sum64()
+	module := uint64(wasmvt.New().Xghostty_type_json_hash()) //nolint:gosec // G115: wasm has no unsigned results
+	if sum != module {
+		fatal(fmt.Errorf("manifest hash is %#x, and the module's is %#x: they are from different builds", sum, module))
 	}
-	return append([]byte(nil), mem[start:end]...)
+	return raw, sum
 }
 
 type manifest struct {

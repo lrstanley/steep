@@ -1,6 +1,7 @@
 # Zig 0.17 toolchain used to compile lib-vt to wasm32-freestanding.
 # The compiler stays in this image; the host only needs Docker and Go.
-# The module is built into the image. docker run writes it to stdout.
+# The module is built into the image. docker run writes it to stdout. The type
+# manifest cmd/genabi reads is beside it, at /ghostty-vt.json.
 FROM debian:bookworm-slim
 
 RUN apt-get update \
@@ -41,6 +42,18 @@ COPY hyperlink-id.patch /hyperlink-id.patch
 # with SGR 6 also setting blink, so everything that reads blink stays as it was.
 COPY rapid-blink.patch /rapid-blink.patch
 
+# ghostty_type_json describes the C API's struct layouts, in 76 KB of JSON that
+# only cmd/genabi reads. It is taken from a first build with every export, and
+# written to /ghostty-vt.json. The patch exports a hash of it, which the real
+# module has in its place, so a test can tell that the two still match.
+COPY type-json-hash.patch /type-json-hash.patch
+
+# The C API exports about 220 functions, and package vt calls fewer than half.
+# exports.list lists those. keep-exports.awk drops the rest from lib_vt.zig, so
+# Zig leaves out the code only they reach.
+COPY exports.list /exports.list
+COPY keep-exports.awk /keep-exports.awk
+
 RUN mkdir -p /src \
 	&& cd /src \
 	&& git init -q \
@@ -52,6 +65,12 @@ RUN mkdir -p /src \
 	&& git apply /glyph-glossary.patch \
 	&& git apply /hyperlink-id.patch \
 	&& git apply /rapid-blink.patch \
+	&& git apply /type-json-hash.patch \
+	&& zig build -Demit-lib-vt -Dtarget=wasm32-freestanding -Dcpu=generic -Doptimize=ReleaseSmall \
+	&& grep -aoz '{"schema":.*}' zig-out/bin/ghostty-vt.wasm | tr -d '\0' > /ghostty-vt.json \
+	&& test -s /ghostty-vt.json \
+	&& awk -f /keep-exports.awk /exports.list src/lib_vt.zig > /tmp/lib_vt.zig \
+	&& mv /tmp/lib_vt.zig src/lib_vt.zig \
 	&& zig build -Demit-lib-vt -Dtarget=wasm32-freestanding -Dcpu=generic -Doptimize=ReleaseSmall \
 	&& mv zig-out/bin/ghostty-vt.wasm /ghostty-vt.wasm \
 	&& rm -rf /src

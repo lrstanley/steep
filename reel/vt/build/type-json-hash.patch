@@ -1,0 +1,62 @@
+diff --git a/include/ghostty/vt/types.h b/include/ghostty/vt/types.h
+index 567e087..535b332 100644
+--- a/include/ghostty/vt/types.h
++++ b/include/ghostty/vt/types.h
+@@ -673,4 +673,12 @@ GHOSTTY_API void ghostty_sized_init(void* ptr, size_t size);
+  */
+ GHOSTTY_API const char *ghostty_type_json(void);
+ 
++/**
++ * Get the FNV-1a 64 hash of the document ghostty_type_json() returns. A
++ * module built without that document can still be matched to it.
++ *
++ * @ingroup types
++ */
++GHOSTTY_API uint64_t ghostty_type_json_hash(void);
++
+ #endif /* GHOSTTY_VT_TYPES_H */
+diff --git a/src/lib_vt.zig b/src/lib_vt.zig
+index a552632..3fafd63 100644
+--- a/src/lib_vt.zig
++++ b/src/lib_vt.zig
+@@ -403,6 +403,7 @@ comptime {
+         @export(&c.build_info, .{ .name = "ghostty_build_info" });
+         @export(&c.version, .{ .name = "ghostty_version" });
+         @export(&c.type_json, .{ .name = "ghostty_type_json" });
++        @export(&c.type_json_hash, .{ .name = "ghostty_type_json_hash" });
+         @export(&c.sized_init, .{ .name = "ghostty_sized_init" });
+         @export(&c.alloc_alloc, .{ .name = "ghostty_alloc" });
+         @export(&c.alloc_free, .{ .name = "ghostty_free" });
+diff --git a/src/terminal/c/main.zig b/src/terminal/c/main.zig
+index 35d156e..057568b 100644
+--- a/src/terminal/c/main.zig
++++ b/src/terminal/c/main.zig
+@@ -258,6 +258,7 @@ pub const snapshot_decoder_next = snapshot.decoder_next;
+ pub const snapshot_decoder_decode = snapshot.decoder_decode;
+ 
+ pub const type_json = types.get_json;
++pub const type_json_hash = types.get_json_hash;
+ pub const sized_init = types.sized_init;
+ 
+ pub const unicode_codepoint_width = unicode.codepoint_width;
+diff --git a/src/terminal/c/types.zig b/src/terminal/c/types.zig
+index 17970a1..0d32294 100644
+--- a/src/terminal/c/types.zig
++++ b/src/terminal/c/types.zig
+@@ -698,6 +698,16 @@ pub fn get_json() callconv(lib.calling_conv) [*:0]const u8 {
+     return json.ptr;
+ }
+ 
++/// The FNV-1a 64 hash of `json`, computed at compile time, so a module built
++/// without `get_json` can still be matched to its manifest.
++pub fn get_json_hash() callconv(lib.calling_conv) u64 {
++    const hash = comptime hash: {
++        @setEvalBranchQuota(10_000_000);
++        break :hash std.hash.Fnv1a_64.hash(json);
++    };
++    return hash;
++}
++
+ /// Initialize a sized struct for callers that cannot use the
+ /// GHOSTTY_INIT_SIZED macro. Sets `size` bytes at `ptr` to zero, then
+ /// stores `size` in the leading `size_t`. Does nothing if `ptr` is NULL or

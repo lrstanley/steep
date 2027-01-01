@@ -5,7 +5,8 @@
 // Package wasmvt is the host side of the checked-in libghostty-vt module.
 //
 // vt.generated.go is that module translated by wasm2go
-// (github.com/ncruces/wasm2go). The translator emits one Go method per
+// (github.com/ncruces/wasm2go), and vt.generated.dat is its data, which
+// vt.generated.go embeds. The translator emits one Go method per
 // Wasm export and does not know the C ABI those exports implement. This
 // package is the hand-written half: linear memory, the type manifest,
 // opaque constructors, and GhosttyResult. Terminal behavior stays in
@@ -17,8 +18,14 @@
 // vt/build/Dockerfile. [GhosttyRev] is the commit that tag points at and
 // must match GHOSTTY_REV there. Rebuild from the module root
 // with `task vt:generate` after changing the pin. That rebuilds the
-// module and regenerates abi.gen.go from ghostty_type_json. Struct
+// module and regenerates abi.gen.go from ghostty_type_json, which is taken
+// from a build of its own so that it is not embedded. Struct
 // layouts are not stable across commits. Use the generated constants.
+//
+// The module has only the exports named in vt/build/exports.list, which
+// keeps the generated code small. To call another libghostty-vt function,
+// add it there and run `task vt:generate`. Remove one that is no longer
+// called, which a test checks.
 //
 // WebAssembly utilities (alloc, free, opaque slots, memory growth):
 //
