@@ -18,7 +18,6 @@ import (
 	"getsteep.dev/steep/reel/effects"
 	"getsteep.dev/steep/reel/vt"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/rivo/uniseg"
 )
 
 // logoBitmap is a teacup beside "STEEP" in a 5x7 pixel font. "#" is lit.
@@ -276,11 +275,11 @@ func failureLines(failures []string, cols, rows int) []effects.Line {
 
 	var block int
 	for _, line := range msg {
-		block = max(block, uniseg.StringWidth(line))
+		block = max(block, ansi.StringWidth(line))
 	}
 	lines := []effects.Line{{}}
 	for _, line := range msg {
-		lines = append(lines, effects.Line{Text: line + strings.Repeat(" ", block-uniseg.StringWidth(line))})
+		lines = append(lines, effects.Line{Text: line + strings.Repeat(" ", block-ansi.StringWidth(line))})
 	}
 	if more := len(failures) - shown; more > 0 {
 		lines = append(lines, effects.Line{Text: fmt.Sprintf("+%d more", more), Style: faint})

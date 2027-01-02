@@ -14,6 +14,7 @@ import (
 
 	"getsteep.dev/steep/reel"
 	"getsteep.dev/steep/reel/effects"
+	"github.com/charmbracelet/x/ansi"
 )
 
 // frameLog is an effect that keeps every frame it is given, and passes it
@@ -203,6 +204,12 @@ func TestFailureLines(t *testing.T) {
 			failures: []string{"one", "two", "three", "four"},
 			cols:     40, rows: 8,
 			want: []string{"", "• one", "• two", "+2 more"},
+		},
+		{
+			name:     "emoji take the cells they are drawn in",
+			failures: []string{"want 1️⃣", "want one"},
+			cols:     40, rows: 24,
+			want: []string{"", "• want 1️⃣" + strings.Repeat(" ", 8-ansi.StringWidth("want 1️⃣")), "• want one"},
 		},
 		{
 			name:     "no room",
