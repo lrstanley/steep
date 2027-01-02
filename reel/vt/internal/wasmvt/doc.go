@@ -27,6 +27,24 @@
 // add it there and run `task vt:generate`. Remove one that is no longer
 // called, which a test checks.
 //
+// # Host loops
+//
+// Translated wasm loads, checks, and stores one byte or cell at a time. The
+// few loops that most of a write is spent in are in loops.go instead, as Go
+// that works on a word or a whole slice at once. vt/build/host-loops.patch has
+// Ghostty import them, and wasm2go's -provided flag has the module call them
+// directly. They only read and write the memory they are given, and what a
+// sequence or character does to the terminal stays in Ghostty, with two
+// exceptions: the common SGR attributes are applied to the cursor's style in
+// Go, and so is how many cells have each style when text replaces them. Those
+// rely on the layout of Ghostty's Style, Cell, and style set, which the patch
+// asserts when it is compiled. A change to one of their signatures needs the
+// patch changed and `task vt:generate`.
+//
+// On amd64 with AVX2, and on arm64, the longer runs of text and cells go
+// through the assembly in loops_amd64.s and loops_arm64.s. The purego build tag
+// leaves it out, for the Go that other architectures use.
+//
 // WebAssembly utilities (alloc, free, opaque slots, memory growth):
 //
 //	https://github.com/ghostty-org/ghostty/blob/58deb5fb92503433c9da25047f9e7932b0ef1a2c/include/ghostty/vt/wasm.h

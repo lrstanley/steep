@@ -111,13 +111,14 @@ tasks:
     sources:
       - "build/**/*"
       - "cmd/genabi/**/*"
+      - internal/wasmvt/loops.go
     generates:
       - internal/wasmvt/vt.generated.go
       - internal/wasmvt/vt.generated.dat
       - internal/wasmvt/abi.gen.go
     cmds:
       - >-
-        bash -o pipefail -c 'docker run --rm {{.VT_IMAGE}} | (cd internal/wasmvt && go run {{.WASM2GO}} -unsafe -nanbox -embed -pkg wasmvt -o vt.generated.go)'
+        bash -o pipefail -c 'docker run --rm {{.VT_IMAGE}} | (cd internal/wasmvt && go run {{.WASM2GO}} -provided loops.go -unsafe -nanbox -embed -pkg wasmvt -o vt.generated.go)'
       - "{{.VT_HEADER}}"
       - bash -o pipefail -c 'docker run --rm {{.VT_IMAGE}} cat /ghostty-vt.json | GOWORK=off go run ./cmd/genabi'
   vt:wasm2go:
@@ -132,12 +133,13 @@ tasks:
       - "{{.VT_WASM}}"
       - "{{.VT_JSON}}"
       - "cmd/genabi/**/*"
+      - internal/wasmvt/loops.go
     generates:
       - internal/wasmvt/vt.generated.go
       - internal/wasmvt/vt.generated.dat
       - internal/wasmvt/abi.gen.go
     cmds:
-      - cd internal/wasmvt && go run {{.WASM2GO}} -unsafe -nanbox -embed -pkg wasmvt -o vt.generated.go ghostty-vt.wasm
+      - cd internal/wasmvt && go run {{.WASM2GO}} -provided loops.go -unsafe -nanbox -embed -pkg wasmvt -o vt.generated.go ghostty-vt.wasm
       - "{{.VT_HEADER}}"
       - GOWORK=off go run ./cmd/genabi < {{.VT_JSON}}
 

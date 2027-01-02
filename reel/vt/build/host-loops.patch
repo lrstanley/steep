@@ -1,0 +1,645 @@
+diff --git a/src/simd/host.zig b/src/simd/host.zig
+new file mode 100644
+index 0000000..4faff2c
+--- /dev/null
++++ b/src/simd/host.zig
+@@ -0,0 +1,162 @@
++//! Inner loops that the host provides in place of Zig's scalar ones, when the
++//! module is WebAssembly without simd128. Each only reads and writes what it
++//! is given, keeps no state, and does what the Zig beside its call does.
++//!
++//! The host is reel: see internal/wasmvt/loops.go in its package vt.
++
++const std = @import("std");
++const builtin = @import("builtin");
++const Cell = @import("../terminal/page.zig").Cell;
++const size = @import("../terminal/size.zig");
++const style = @import("../terminal/style.zig");
++const Style = style.Style;
++
++pub const enabled = builtin.target.cpu.arch.isWasm() and
++    builtin.target.os.tag == .freestanding and
++    !builtin.target.cpu.has(.wasm, .simd128);
++
++/// How many parameters the host keeps of a sequence, which is as many as
++/// Parser does.
++const max_params = 24;
++
++extern "host" fn host_text_run(input: [*]const u8, len: usize) usize;
++extern "host" fn host_decode_utf8(
++    input: [*]const u8,
++    len: usize,
++    output: [*]u32,
++    decoded: *usize,
++) usize;
++extern "host" fn host_csi(
++    input: [*]const u8,
++    len: usize,
++    style: *Style,
++    params: *[max_params]u16,
++) u64;
++extern "host" fn host_store_cells8(
++    cells: [*]Cell,
++    cps: [*]const u8,
++    len: usize,
++    template: Cell,
++) void;
++extern "host" fn host_store_cells32(
++    cells: [*]Cell,
++    cps: [*]const u32,
++    len: usize,
++    template: Cell,
++) void;
++extern "host" fn host_replace_cells8(
++    cells: [*]Cell,
++    cps: [*]const u8,
++    len: usize,
++    template: Cell,
++    refs: *size.CellCountInt,
++    living: *usize,
++) usize;
++extern "host" fn host_replace_cells32(
++    cells: [*]Cell,
++    cps: [*]const u32,
++    len: usize,
++    template: Cell,
++    refs: *size.CellCountInt,
++    living: *usize,
++) usize;
++
++/// How many bytes input starts with that are printable ASCII, 0x20 to 0x7F.
++pub inline fn textRun(input: []const u8) usize {
++    return host_text_run(input.ptr, input.len);
++}
++
++/// Decodes UTF-8 as simd.vt.utf8DecodeUntilControlSeq does, but may also stop
++/// before ASCII, which textRun is faster for.
++pub inline fn decodeUtf8(
++    input: []const u8,
++    output: []u32,
++) struct { consumed: usize, decoded: usize } {
++    var decoded: usize = 0;
++    const consumed = host_decode_utf8(input.ptr, input.len, output.ptr, &decoded);
++    return .{ .consumed = consumed, .decoded = decoded };
++}
++
++/// The CSI sequences that csi took.
++pub const Csi = packed struct(u64) {
++    /// How many bytes the sequence in params takes, or zero when there is none.
++    len: u16,
++    /// How many bytes the SGR sequences before it take, which are in the style.
++    sgr: u16,
++    params: u7,
++    /// Whether it is a cursor move with two parameters. SGR sequences after it
++    /// are in the style too then, and part of len.
++    moved: bool,
++    /// A bit for each parameter that a colon follows.
++    colons: u24,
++};
++
++/// Parses the CSI sequences input starts with. The attributes of those that
++/// are SGR are applied to style, as Style.withAttribute does, up to the first
++/// sequence that is something else, or has an attribute or form that isn't
++/// common. That one's parameters go to params: it is an optional private
++/// marker, parameters, and a final byte. There is none when it isn't all in input, has
++/// other bytes in it, such as an intermediate or a control, or has more than
++/// params can hold.
++pub inline fn csi(input: []const u8, cursor_style: *Style, params: *[max_params]u16) Csi {
++    return @bitCast(host_csi(input.ptr, input.len, cursor_style, params));
++}
++
++comptime {
++    // The host's csi changes a Style as this.
++    const bits = struct {
++        fn of(value: Style) u128 {
++            return value.bits();
++        }
++    }.of;
++    const assert = std.debug.assert;
++    assert(@sizeOf(Style) == 16);
++    assert(bits(.{ .fg_color = .palette(0xAB) }) == 0xAB01);
++    assert(bits(.{ .fg_color = .rgb(.{ .r = 1, .g = 2, .b = 3 }) }) == 0x03020102);
++    assert(bits(.{ .bg_color = .palette(0xAB) }) == 0xAB01 << 32);
++    assert(bits(.{ .flags = .{ .bold = true } }) == 1 << 96);
++    assert(bits(.{ .flags = .{ .italic = true } }) == 1 << 97);
++    assert(bits(.{ .flags = .{ .faint = true } }) == 1 << 98);
++    assert(bits(.{ .flags = .{ .inverse = true } }) == 1 << 100);
++}
++
++/// Stores a cell for each codepoint: the template with the codepoint.
++pub inline fn storeCells(comptime Cp: type, cells: [*]Cell, cps: []const Cp, template: Cell) void {
++    const func = if (Cp == u8) host_store_cells8 else host_store_cells32;
++    func(cells, cps.ptr, cps.len, template);
++}
++
++/// Does what storeCells does to cells that are in use, up to the first that
++/// isn't a narrow codepoint, or only a background, without a hyperlink. Returns how many it stored.
++/// The references that those had to their styles are released, and as many to
++/// the style of the template are added, which the cursor has to have already.
++pub inline fn replaceCells(
++    comptime Cp: type,
++    cells: [*]Cell,
++    cps: []const Cp,
++    template: Cell,
++    styles: *style.Set,
++    base: anytype,
++) usize {
++    // The host has the item of style 0 to itself, which isn't used. Without
++    // any items, that is the start of the page, which it leaves as it was.
++    const items = styles.items.ptr(base);
++    const func = if (Cp == u8) host_replace_cells8 else host_replace_cells32;
++    return func(cells, cps.ptr, cps.len, template, &items[0].meta.ref, &styles.living);
++}
++
++comptime {
++    // The host's replaceCells reads and makes cells and style items as these.
++    const assert = std.debug.assert;
++    assert(@bitOffsetOf(Cell, "content_tag") == 0);
++    assert(@bitOffsetOf(Cell, "content") == 2);
++    assert(@bitOffsetOf(Cell, "style_id") == 26);
++    assert(@bitSizeOf(style.Id) == 16);
++    assert(@bitOffsetOf(Cell, "wide") == 42);
++    assert(@bitOffsetOf(Cell, "hyperlink") == 45);
++    assert(@intFromEnum(Cell.ContentTag.codepoint) == 0);
++    assert(@intFromEnum(Cell.ContentTag.bg_color_palette) == 2);
++    assert(@intFromEnum(Cell.ContentTag.bg_color_rgb) == 3);
++    assert(@intFromEnum(Cell.Wide.narrow) == 0);
++    assert(@sizeOf(style.Set.Item) == 32);
++}
+diff --git a/src/simd/main.zig b/src/simd/main.zig
+index aea6b9a..7ff4f1e 100644
+--- a/src/simd/main.zig
++++ b/src/simd/main.zig
+@@ -5,6 +5,7 @@ const std = @import("std");
+ 
+ const codepoint_width = @import("codepoint_width.zig");
+ pub const base64 = @import("base64.zig");
++pub const host = @import("host.zig");
+ pub const index_of = @import("index_of.zig");
+ pub const vt = @import("vt.zig");
+ pub const codepointWidth = codepoint_width.codepointWidth;
+diff --git a/src/terminal/PageList.zig b/src/terminal/PageList.zig
+index e10a273..8357713 100644
+--- a/src/terminal/PageList.zig
++++ b/src/terminal/PageList.zig
+@@ -4337,6 +4337,34 @@ pub fn setMaxLines(self: *PageList, max: ?usize) void {
+     self.limits.enforce(self, .lines, .reclaim);
+ }
+ 
++/// Grow the active area by one row when the last page has room for it, which
++/// is most of the time. Returns false, having done nothing, when it doesn't.
++pub inline fn growWithinPage(self: *PageList) bool {
++    // Growing can move a complete page behind the active boundary.
++    self.page_compression.markActivity();
++
++    // The exposed row requires no clearing work here: rows in unused page
++    // capacity are always in the default zero state, either because the page
++    // memory was never used (pool buffers are zeroed) or because whatever
++    // retired the row reset it (see Page.resetRow).
++    const last = self.pages.last.?;
++    if (last.capacity().rows <= last.rows()) return false;
++    const page = last.page();
++    page.size.rows += 1;
++    page.assertIntegrity();
++
++    // Increase our total rows by one
++    self.total_rows += 1;
++
++    // Growing inside the last page moves the active boundary without
++    // allocating; that alone can make the first page wholly historical.
++    // At a steady line limit this prunes one page for every page of
++    // output, and the next new page takes the pruned item straight
++    // back out of the pool, so keep its memory.
++    self.limits.enforce(self, .lines, .retain);
++    return true;
++}
++
+ /// Grow the active area by exactly one row.
+ ///
+ /// This may allocate, but also may not if our current page has more
+@@ -4347,32 +4375,8 @@ pub fn setMaxLines(self: *PageList, max: ?usize) void {
+ pub fn grow(self: *PageList) Allocator.Error!?*List.Node {
+     defer self.assertIntegrity();
+ 
+-    // Growing can move a complete page behind the active boundary.
+-    self.page_compression.markActivity();
+-
++    if (self.growWithinPage()) return null;
+     const last = self.pages.last.?;
+-    if (last.capacity().rows > last.rows()) {
+-        // Fast path: we have capacity in the last page. The exposed
+-        // row requires no clearing work here: rows in unused page
+-        // capacity are always in the default zero state, either
+-        // because the page memory was never used (pool buffers are
+-        // zeroed) or because whatever retired the row reset it (see
+-        // Page.resetRow).
+-        const page = last.page();
+-        page.size.rows += 1;
+-        page.assertIntegrity();
+-
+-        // Increase our total rows by one
+-        self.total_rows += 1;
+-
+-        // Growing inside the last page moves the active boundary without
+-        // allocating; that alone can make the first page wholly historical.
+-        // At a steady line limit this prunes one page for every page of
+-        // output, and the next new page takes the pruned item straight
+-        // back out of the pool, so keep its memory.
+-        self.limits.enforce(self, .lines, .retain);
+-        return null;
+-    }
+ 
+     // Slower path: we have no space, we need to allocate a new page.
+ 
+@@ -8047,7 +8051,7 @@ const Limits = struct {
+     /// Whether the given limit is currently exceeded. Both limits are
+     /// heuristics: complete historical pages are the smallest unit that
+     /// enforcement removes.
+-    pub fn exceeded(
++    pub inline fn exceeded(
+         self: *const Limits,
+         pagelist: *const PageList,
+         limit: Key,
+@@ -8061,14 +8065,21 @@ const Limits = struct {
+ 
+     /// Prune complete historical pages until the selected limit is satisfied
+     /// or the oldest remaining page overlaps the active area.
+-    pub fn enforce(
++    pub inline fn enforce(
+         self: *const Limits,
+         pagelist: *PageList,
+         key: Key,
+         mode: DestroyMode,
+     ) void {
+-        if (!self.exceeded(pagelist, key)) return;
++        if (self.exceeded(pagelist, key)) self.prune(pagelist, key, mode);
++    }
+ 
++    fn prune(
++        self: *const Limits,
++        pagelist: *PageList,
++        key: Key,
++        mode: DestroyMode,
++    ) void {
+         // A partially constructed clone can temporarily contain fewer rows than
+         // its active area. It has no scrollback to prune.
+         if (pagelist.total_rows <= pagelist.rows) return;
+diff --git a/src/terminal/Screen.zig b/src/terminal/Screen.zig
+index acf9273..523055a 100644
+--- a/src/terminal/Screen.zig
++++ b/src/terminal/Screen.zig
+@@ -49,6 +49,10 @@ pages: PageList,
+ /// we can always have an active screen.
+ no_scrollback: bool = false,
+ 
++/// The ID each style was last given, by its hint. It is only a place to look
++/// first: the style may have another ID by now, or in another page.
++style_hints: [style.Style.hints]style.Id = @splat(style.default_id),
++
+ /// The current cursor position
+ cursor: Cursor,
+ 
+@@ -947,6 +951,23 @@ pub fn cursorAbsolute(self: *Screen, x: size.CellCountInt, y: size.CellCountInt)
+     assert(y < self.pages.rows);
+     defer self.assertIntegrity();
+ 
++    // Most moves stay within the cursor's page, where there is no page to
++    // look for and nothing to migrate. A row above the page wraps around.
++    const pin = self.cursor.page_pin;
++    const page_y = @as(usize, pin.y) +% y -% self.cursor.y;
++    if (page_y < pin.node.rows()) {
++        self.cursorMarkDirty();
++        pin.x = x;
++        pin.y = @intCast(page_y);
++        self.cursor.x = x;
++        self.cursor.y = y;
++        const rac = pin.node.pageAssumeResident().getRowAndCell(x, page_y);
++        rac.row.dirty = true;
++        self.cursor.page_row = rac.row;
++        self.cursor.page_cell = rac.cell;
++        return;
++    }
++
+     var page_pin = if (y < self.cursor.y)
+         self.cursor.page_pin.up(self.cursor.y - y).?
+     else if (y > self.cursor.y)
+@@ -1063,6 +1084,19 @@ pub fn cursorDownScroll(self: *Screen) !void {
+             self.cursor.page_row = page_rac.row;
+             self.cursor.page_cell = page_rac.cell;
+         }
++    } else if (self.pages.growWithinPage()) {
++        // The new row is the one after the cursor's in the same page: the
++        // cursor is on the last row, so it is in the last page.
++        assert(self.cursor.page_pin.node == self.pages.pages.last);
++        self.cursorMarkDirty();
++        const pin = self.cursor.page_pin;
++        pin.y += 1;
++        const rac = pin.node.pageAssumeResident().getRowAndCell(pin.x, pin.y);
++        self.cursor.page_row = rac.row;
++        self.cursor.page_cell = rac.cell;
++
++        // It is in the zero state, as below.
++        self.cursor.page_row.markCleared();
+     } else {
+         const old_pin = self.cursor.page_pin.*;
+ 
+@@ -2486,6 +2520,46 @@ pub fn setAttributes(
+     try self.commitStyle(old_style);
+ }
+ 
++/// The SGR sequences that follow each other with nothing but cursor moves in
++/// between, for simd.host. As with the attributes of one sequence (see setAttributes), the
++/// style is only interned once, by end, which must come before anything else
++/// uses the cursor. On failure the style reverts to the one before the first.
++pub const StyleRun = struct {
++    /// The style before the first sequence, or null when there was none.
++    old: ?style.Style = null,
++
++    /// Notes that the cursor's style was old, and has since been changed.
++    pub inline fn begin(self: *StyleRun, old: style.Style) void {
++        if (self.old == null) self.old = old;
++    }
++
++    pub fn add(
++        self: *StyleRun,
++        screen: *Screen,
++        params: []const u16,
++        seps: sgr.SepList,
++    ) void {
++        self.begin(screen.cursor.style);
++        var p: sgr.Parser = .{ .params = params, .params_sep = seps };
++        while (p.next()) |attr| {
++            screen.cursor.style = screen.cursor.style.withAttribute(attr);
++        }
++    }
++
++    pub fn end(self: *StyleRun, screen: *Screen) PageList.IncreaseCapacityError!void {
++        const old = self.old orelse return;
++        self.old = null;
++        // A move to another page interned the style as it was then, so that it
++        // is back to the old one doesn't mean that its ID is.
++        if (screen.cursor.style.eql(old)) {
++            errdefer screen.cursor.style = .{};
++            try screen.manualStyleUpdate();
++            return;
++        }
++        try screen.commitStyle(old);
++    }
++};
++
+ const commitStyle_tw = tripwire.module(enum {
+     manual_style_update,
+ }, commitStyle);
+@@ -2562,6 +2636,15 @@ pub fn manualStyleUpdate(self: *Screen) PageList.IncreaseCapacityError!void {
+     // clearing our style.
+     self.cursor.style_id = style.default_id;
+ 
++    // Programs go back to the styles they already use, so the ID is most
++    // often the one that the style had last.
++    const hint = &self.style_hints[self.cursor.style.hint()];
++    if (page.styles.addHinted(page.memory, self.cursor.style, hint.*)) {
++        self.cursor.style_id = hint.*;
++        return;
++    }
++    defer hint.* = self.cursor.style_id;
++
+     // After setting the style, we need to update our style map.
+     // Note that we COULD lazily do this in print. We should look into
+     // if that makes a meaningful difference. Our priority is to keep print
+diff --git a/src/terminal/Terminal.zig b/src/terminal/Terminal.zig
+index 2fa76d1..57960ad 100644
+--- a/src/terminal/Terminal.zig
++++ b/src/terminal/Terminal.zig
+@@ -1191,6 +1191,23 @@ fn printSliceFill(
+ 
+         var k: usize = 0; // cells written
+         fill: while (k < cell_count) {
++            // The host checks and stores in one pass, whatever styles the
++            // cells have, as both the simple and the bulk path below do. A
++            // blank row (see below) has nothing to check.
++            if (simd.host.enabled and width == .narrow and charset_table == null) {
++                const host_cps = cps[printed + k .. printed + cell_count];
++                if (k == 0 and cursor.page_row.blank) {
++                    if (style_id != style.default_id) {
++                        page.styles.useMultiple(page.memory, style_id, @intCast(cell_count));
++                    }
++                    simd.host.storeCells(Cp, cells, host_cps, template);
++                    k = cell_count;
++                    break :fill;
++                }
++                k += simd.host.replaceCells(Cp, cells + k, host_cps, template, &page.styles, page.memory);
++                if (k == cell_count) break :fill;
++            }
++
+             // Find the run of simple cells so the store loop below is
+             // branch-free (and vectorizable). This is an early-exit
+             // search loop that LLVM won't auto-vectorize, and reused
+diff --git a/src/terminal/ref_counted_set.zig b/src/terminal/ref_counted_set.zig
+index 9697888..138d18b 100644
+--- a/src/terminal/ref_counted_set.zig
++++ b/src/terminal/ref_counted_set.zig
+@@ -379,6 +379,23 @@ pub fn RefCountedSet(
+             return id;
+         }
+ 
++        /// Take a reference to the item with the given ID if it has the value,
++        /// as `add` of the value would, and return whether it does. The ID can
++        /// be any, such as one that had the value in another set.
++        pub inline fn addHinted(self: *Self, base: anytype, value: T, id: Id) bool {
++            if (id == 0 or id >= self.next_id) return false;
++
++            // An item that left the table has the default value, which an
++            // item can also be. It isn't worth telling them apart.
++            const item = &self.items.ptr(base)[id];
++            if (!self.context.eql(value, item.value) or
++                self.context.eql(value, (Item{}).value)) return false;
++            // Whether it is dead is hard to predict, so this doesn't branch.
++            self.living += @intFromBool(item.meta.ref == 0);
++            item.meta.ref += 1;
++            return true;
++        }
++
+         /// Add an item to the set if not present and increment its
+         /// ref count. If possible, use the provided ID.
+         ///
+diff --git a/src/terminal/sgr.zig b/src/terminal/sgr.zig
+index 3888ac0..04ab559 100644
+--- a/src/terminal/sgr.zig
++++ b/src/terminal/sgr.zig
+@@ -5,7 +5,7 @@ const assert = @import("../quirks.zig").inlineAssert;
+ const testing = std.testing;
+ const lib = @import("lib.zig");
+ const color = @import("color.zig");
+-const SepList = @import("Parser.zig").Action.CSI.SepList;
++pub const SepList = @import("Parser.zig").Action.CSI.SepList;
+ 
+ /// Attribute type for SGR
+ pub const Attribute = union(Tag) {
+diff --git a/src/terminal/stream.zig b/src/terminal/stream.zig
+index ccce46b..d54b969 100644
+--- a/src/terminal/stream.zig
++++ b/src/terminal/stream.zig
+@@ -912,6 +912,18 @@ pub fn Stream(comptime H: type) type {
+             // input until we see an ESC (0x1B), since all other characters
+             // up to that point are just UTF-8.
+             while (self.parser.state == .ground and offset < input.len) {
++                if (comptime simd.host.enabled) {
++                    offset += self.nextSliceHost(input[offset..], cp_buf);
++                    if (offset >= input.len) return;
++                    if (input[offset] != 0x1B) {
++                        for (input[offset..]) |c| self.nextUtf8(c);
++                        return;
++                    }
++                    offset += self.consumeAllEscapes(input[offset..], until, u);
++                    if (comptime until) if (self.untilReached(u, input.ptr + offset)) return;
++                    continue;
++                }
++
+                 const res = simd.vt.utf8DecodeUntilControlSeq(input[offset..], cp_buf);
+ 
+                 // ASCII needs no decoding, so the decoder leaves it in
+@@ -942,6 +954,91 @@ pub fn Stream(comptime H: type) type {
+             }
+         }
+ 
++        /// Processes the text, C0 controls, and plain CSI sequences input
++        /// starts with, for simd.host. Returns how many bytes that is: up to
++        /// another kind of escape sequence, a UTF-8 sequence that the end of
++        /// input cuts off, or the end. The parser is at ground before and
++        /// after.
++        ///
++        /// This is its own function, and leaves everything else to others,
++        /// because the host's compiler keeps the values of a small loop in
++        /// registers, and those of the one around it on the stack.
++        noinline fn nextSliceHost(self: *Self, input: []const u8, cp_buf: []u32) usize {
++            comptime assert(!@hasDecl(T, "vtRaw"));
++            var styles: T.StyleRun = .{};
++            var offset: usize = 0;
++            while (offset < input.len) {
++                const c = input[offset];
++                if (c == 0x1B) {
++                    const p = &self.parser;
++                    const cursor_style = self.handler.vtStyle();
++                    const old_style = cursor_style.*;
++                    const csi_seq = simd.host.csi(input[offset..], cursor_style, &p.params);
++                    if (!cursor_style.eql(old_style)) styles.begin(old_style);
++                    offset += csi_seq.sgr;
++                    // A move needs no interned style, unless it is to another
++                    // page, which then interns the one the cursor has now. So
++                    // the run goes on: a reset, a move, and a new style is
++                    // what programs draw most text with.
++                    if (csi_seq.moved) {
++                        offset += csi_seq.len;
++                        self.handler.vt(.cursor_pos, .{ .row = p.params[0], .col = p.params[1] });
++                        continue;
++                    }
++                    if (csi_seq.len == 0) {
++                        if (csi_seq.sgr == 0) break;
++                        continue;
++                    }
++                    const final = input[offset + csi_seq.len - 1];
++                    const marker = input[offset + 2];
++                    offset += csi_seq.len;
++
++                    const colons: Parser.Action.CSI.SepList = .{ .mask = @intCast(csi_seq.colons) };
++                    if (final == 'm' and !isPrivateMarker(marker)) {
++                        self.handler.vtStyleRunAdd(&styles, p.params[0..csi_seq.params], colons);
++                        continue;
++                    }
++                    if (styles.old != null) self.handler.vtStyleRunEnd(&styles);
++                    p.clear();
++                    p.params_sep = colons;
++                    p.params_idx = csi_seq.params;
++                    if (isPrivateMarker(marker)) p.collect(marker);
++                    self.csiDispatchFinal(final);
++                    continue;
++                }
++
++                if (styles.old != null) self.handler.vtStyleRunEnd(&styles);
++                if (c < 0x20) {
++                    self.execute(c);
++                    offset += 1;
++                } else if (c < 0x80) {
++                    const run = simd.host.textRun(input[offset..]);
++                    @call(.never_inline, printAsciiHost, .{ self, input[offset..][0..run], cp_buf });
++                    offset += run;
++                } else {
++                    const len = self.nextUtf8Host(input[offset..], cp_buf);
++                    if (len == 0) break;
++                    offset += len;
++                }
++            }
++            if (styles.old != null) self.handler.vtStyleRunEnd(&styles);
++            return offset;
++        }
++
++        fn printAsciiHost(self: *Self, bytes: []const u8, cp_buf: []u32) void {
++            self.printAscii(bytes, cp_buf);
++        }
++
++        inline fn isPrivateMarker(c: u8) bool {
++            return c >= 0x3C and c <= 0x3F;
++        }
++
++        noinline fn nextUtf8Host(self: *Self, input: []const u8, cp_buf: []u32) usize {
++            const res = simd.host.decodeUtf8(input, cp_buf);
++            self.printRuns(u32, cp_buf[0..res.decoded], cp_buf);
++            return res.consumed;
++        }
++
+         /// Hand the runs of printable codepoints in cps to the handler as
+         /// print_slice actions, so it can process them with per-run
+         /// rather than per-codepoint overhead, and execute the controls
+diff --git a/src/terminal/stream_terminal.zig b/src/terminal/stream_terminal.zig
+index a808665..335ddf9 100644
+--- a/src/terminal/stream_terminal.zig
++++ b/src/terminal/stream_terminal.zig
+@@ -649,6 +649,28 @@ pub const Handler = struct {
+         self.terminal.printSliceAscii(bytes) catch |err| self.vtFailed(.print_slice, err);
+     }
+ 
++    /// The stream's hooks for SGR sequences that follow each other.
++    pub const StyleRun = Screen.StyleRun;
++
++    /// The cursor's style, for the stream to change. A change is noted in a
++    /// StyleRun, which has to end before anything else uses the cursor.
++    pub inline fn vtStyle(self: *Handler) *@import("style.zig").Style {
++        return &self.terminal.screens.active.cursor.style;
++    }
++
++    pub fn vtStyleRunAdd(
++        self: *Handler,
++        run: *StyleRun,
++        params: []const u16,
++        seps: @import("sgr.zig").SepList,
++    ) void {
++        run.add(self.terminal.screens.active, params, seps);
++    }
++
++    pub fn vtStyleRunEnd(self: *Handler, run: *StyleRun) void {
++        run.end(self.terminal.screens.active) catch |err| self.vtFailed(.set_attributes, err);
++    }
++
+     /// This is noinline to keep failure handling and logging out of the
+     /// hot VT action path.
+     noinline fn vtFailed(self: *Handler, action: Action.Tag, err: anyerror) void {
+diff --git a/src/terminal/style.zig b/src/terminal/style.zig
+index 930fa30..972077d 100644
+--- a/src/terminal/style.zig
++++ b/src/terminal/style.zig
+@@ -667,6 +667,15 @@ pub const Style = packed struct(u128) {
+         }
+     };
+ 
++    /// How many values hint has.
++    pub const hints = 1024;
++
++    /// A small number that few other styles in use at the same time have.
++    pub inline fn hint(self: Style) std.math.IntFittingRange(0, hints - 1) {
++        const wide: [2]u64 = @bitCast(self);
++        return @truncate(((wide[0] ^ (wide[1] *% 0x9e3779b97f4a7c15)) *% 0xd6e8feb86659fd93) >> 54);
++    }
++
+     pub fn hash(self: *const Style) u64 {
+         // Multiply the upper half (underline color and flags) by an odd
+         // constant to spread its bits before combining it with the lower

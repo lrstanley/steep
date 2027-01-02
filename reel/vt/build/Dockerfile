@@ -46,6 +46,15 @@ COPY rapid-blink.patch /rapid-blink.patch
 # don't. The patch adds an option that leaves it out.
 COPY grapheme-cluster.patch /grapheme-cluster.patch
 
+# Without simd128, text, CSI sequences, and cells are read and stored one at a
+# time, which is most of the time a write takes. The patch has the module import
+# those loops from the host, which internal/wasmvt/loops.go has in Go. It also
+# saves work around them that a program's output repeats: it interns the style of
+# SGR sequences without text between them once, finds a style that was used
+# before without probing for it, and moves and scrolls within a page without
+# looking for the page.
+COPY host-loops.patch /host-loops.patch
+
 # ghostty_type_json describes the C API's struct layouts, in 76 KB of JSON that
 # only cmd/genabi reads. It is taken from a first build with every export, and
 # written to /ghostty-vt.json. The patch exports a hash of it, which the real
@@ -71,6 +80,7 @@ RUN mkdir -p /src \
 	&& git apply /rapid-blink.patch \
 	&& git apply /type-json-hash.patch \
 	&& git apply /grapheme-cluster.patch \
+	&& git apply /host-loops.patch \
 	&& zig build -Demit-lib-vt -Dtarget=wasm32-freestanding -Dcpu=generic -Doptimize=ReleaseSmall \
 	&& grep -aoz '{"schema":.*}' zig-out/bin/ghostty-vt.wasm | tr -d '\0' > /ghostty-vt.json \
 	&& test -s /ghostty-vt.json \
