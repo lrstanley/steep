@@ -104,6 +104,8 @@ type sessionConfig struct {
 	kittyStorage uint64
 	// cursorBlink is [Header.CursorBlink].
 	cursorBlink bool
+	// noClusters is [Header.NoGraphemeClusters].
+	noClusters bool
 	// kittyFiles is set [WithKittyFiles].
 	kittyFiles bool
 	// unknown is [WithUnknownSequence].
@@ -131,6 +133,14 @@ func WithKittyStorage(n uint64) SessionOption {
 // The default is a steady cursor.
 func WithCursorBlink(on bool) SessionOption {
 	return func(cfg *sessionConfig) { cfg.cursorBlink = on }
+}
+
+// WithGraphemeClusters sets whether the terminal has grapheme clustering (mode
+// 2027), which it does by default. Turn it off to see what a program draws on
+// the many that don't have it (see [vt.WithGraphemeClusters]). It is written to
+// the timeline's header, so replays match.
+func WithGraphemeClusters(on bool) SessionOption {
+	return func(cfg *sessionConfig) { cfg.noClusters = !on }
 }
 
 // WithCellSize sets the terminal's pixel size of one cell, which programs
@@ -277,6 +287,7 @@ func Open(ctx context.Context, cols, rows int, opts ...SessionOption) (*Session,
 		vt.WithCellSize(cfg.cellW, cfg.cellH),
 		kittyStorage(cfg.kittyStorage),
 		vt.WithCursorBlink(cfg.cursorBlink),
+		vt.WithGraphemeClusters(!cfg.noClusters),
 		vt.WithUnknownSequence(cfg.unknown),
 		vt.WithControlStrings(cfg.controls),
 	)
@@ -291,7 +302,7 @@ func Open(ctx context.Context, cols, rows int, opts ...SessionOption) (*Session,
 		Cols: cols, Rows: rows, Theme: theme, Title: cfg.title,
 		SkipPristine: cfg.skipPristine, Scrollback: cfg.scrollback,
 		CellWidth: cfg.cellW, CellHeight: cfg.cellH, KittyStorage: cfg.kittyStorage,
-		CursorBlink: cfg.cursorBlink,
+		CursorBlink: cfg.cursorBlink, NoGraphemeClusters: cfg.noClusters,
 	}
 	timeline = newTimeline(h)
 	s := &Session{

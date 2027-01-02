@@ -926,6 +926,61 @@ func TestHarness_TerminalKey_mapsNamedKeys(t *testing.T) {
 	}
 }
 
+// boxModel draws a box around an emoji, measuring it by grapheme, as Lip Gloss
+// does whatever the terminal is. It says so below the box once it's told of mode
+// 2027, as Bubble Tea turns the mode on with the next frame that differs.
+type boxModel struct{ told bool }
+
+func (boxModel) Init() tea.Cmd { return nil }
+
+func (m boxModel) Update(msg uv.Event) (tea.Model, tea.Cmd) {
+	if r, ok := msg.(tea.ModeReportMsg); ok && r.Mode == ansi.ModeUnicodeCore {
+		m.told = true
+	}
+	return m, nil
+}
+
+func (m boxModel) View() tea.View {
+	v := "+----+\n|⚙️" + strings.Repeat(" ", 4-ansi.StringWidth("⚙️")) + "|\n+----+"
+	if m.told {
+		v = strings.ReplaceAll(v, "+", "*") + "\ntold"
+	}
+	return tea.NewView(v)
+}
+
+// TestWithGraphemeClusters checks what Bubble Tea is told of mode 2027, and that
+// a program which assumes the mode is out of line without it.
+func TestWithGraphemeClusters(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		opts    []Option
+		report  ansi.ModeSetting
+		setting ansi.ModeSetting
+		border  int
+	}{
+		"default": {nil, ansi.ModeReset, ansi.ModeSet, 5},
+		"on":      {[]Option{WithGraphemeClusters(true)}, ansi.ModeReset, ansi.ModeSet, 5},
+		"off":     {[]Option{WithGraphemeClusters(false)}, ansi.ModeNotRecognized, ansi.ModeNotRecognized, 4},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := record(boxModel{})
+			h := NewHarness(t, r, append(tc.opts, WithWindowSize(10, 4))...)
+			msg := waitMsg(t, r, func(m tea.ModeReportMsg) bool { return m.Mode == ansi.ModeUnicodeCore })
+			if msg.Value != tc.report {
+				t.Errorf("reported %v, want %v", msg.Value, tc.report)
+			}
+			h.Wait("told").WaitSettle()
+			if got := h.ModeSetting(ansi.ModeUnicodeCore); got != tc.setting {
+				t.Errorf("ModeSetting = %v, want %v", got, tc.setting)
+			}
+			if c := h.session.Terminal().Screen().CellAt(tc.border, 1); c.Content != "|" {
+				t.Errorf("column %d has %q, want the right border:\n%s", tc.border, c.Content, h.View())
+			}
+		})
+	}
+}
+
 // repaintModel shows its last key at the end of a screen of text, and draws
 // all of it again for "r".
 type repaintModel struct{ key string }

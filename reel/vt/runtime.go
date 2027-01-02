@@ -63,6 +63,7 @@ type openConfig struct {
 	controls   func(ControlString)
 	snapshots  bool
 	blink      bool
+	noClusters bool
 }
 
 // UnknownSequenceMaxBytes is how much of each sequence
@@ -96,6 +97,16 @@ func WithKittyStorage(n uint64) Option {
 // The default is a steady cursor.
 func WithCursorBlink(on bool) Option {
 	return func(cfg *openConfig) { cfg.blink = on }
+}
+
+// WithGraphemeClusters sets whether the terminal has grapheme clustering (mode
+// 2027), which it does by default. Many terminals don't. In one without it, a
+// program can't turn the mode on, and is told that it isn't recognized when it
+// asks (DECRQM). Each code point is then placed by its own width: a variation
+// selector doesn't widen the one before it, and an emoji joined from several
+// takes the cells of all of them.
+func WithGraphemeClusters(on bool) Option {
+	return func(cfg *openConfig) { cfg.noClusters = !on }
 }
 
 // WithCellSize sets the pixel size of one cell, which a program reads with
@@ -241,6 +252,13 @@ func (t *Terminal) configure(cfg openConfig) error {
 			return err
 		}
 		t.gridFresh = false
+	}
+	// A full reset keeps this as well.
+	if cfg.noClusters != t.noClusters {
+		t.noClusters = cfg.noClusters
+		if err := t.mod.SetBoolOption(t.term, wasmvt.TerminalOptionGraphemeCluster, !cfg.noClusters); err != nil {
+			return err
+		}
 	}
 	w, h := uint32(defaultCellWidth), uint32(defaultCellHeight)
 	if cfg.cellW > 0 {

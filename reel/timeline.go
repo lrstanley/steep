@@ -152,6 +152,11 @@ type Header struct {
 	// to the default as it was recorded. A session's is set
 	// [WithCursorBlink].
 	CursorBlink bool
+	// NoGraphemeClusters is whether the terminal is one without grapheme
+	// clustering (see [vt.WithGraphemeClusters]), so a replay places text
+	// in the cells it was recorded in. A session's is set
+	// [WithGraphemeClusters].
+	NoGraphemeClusters bool
 }
 
 // Colors is a foreground, background, and cursor color. Non-nil colors are

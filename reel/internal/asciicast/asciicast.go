@@ -61,6 +61,9 @@ type Header struct {
 	// CursorBlink is reel's own "cursor_blink", whether the cursor blinks
 	// by default, which other readers ignore.
 	CursorBlink bool
+	// NoGraphemeClusters is reel's own "no_grapheme_clusters", whether the
+	// terminal is one without mode 2027, which other readers ignore.
+	NoGraphemeClusters bool
 }
 
 // Theme is the colors a terminal starts with. Fg and Bg are set. Cursor is
@@ -94,20 +97,21 @@ type Event struct {
 // castHeader is the JSON of a header line. Term is set in v3, and Width,
 // Height, Env, and Theme in v2.
 type castHeader struct {
-	Version      int            `json:"version"`
-	Term         *castTerm      `json:"term,omitzero"`
-	Width        int            `json:"width,omitzero"`
-	Height       int            `json:"height,omitzero"`
-	Timestamp    int64          `json:"timestamp,omitzero"`
-	Title        string         `json:"title,omitzero"`
-	Env          map[string]any `json:"env,omitzero"`
-	Theme        *castTheme     `json:"theme,omitzero"`
-	SkipPristine bool           `json:"skip_pristine,omitzero"`
-	Scrollback   *int           `json:"scrollback,omitzero"`
-	CellWidth    int            `json:"cell_width,omitzero"`
-	CellHeight   int            `json:"cell_height,omitzero"`
-	KittyStorage uint64         `json:"kitty_storage,omitzero"`
-	CursorBlink  bool           `json:"cursor_blink,omitzero"`
+	Version            int            `json:"version"`
+	Term               *castTerm      `json:"term,omitzero"`
+	Width              int            `json:"width,omitzero"`
+	Height             int            `json:"height,omitzero"`
+	Timestamp          int64          `json:"timestamp,omitzero"`
+	Title              string         `json:"title,omitzero"`
+	Env                map[string]any `json:"env,omitzero"`
+	Theme              *castTheme     `json:"theme,omitzero"`
+	SkipPristine       bool           `json:"skip_pristine,omitzero"`
+	Scrollback         *int           `json:"scrollback,omitzero"`
+	CellWidth          int            `json:"cell_width,omitzero"`
+	CellHeight         int            `json:"cell_height,omitzero"`
+	KittyStorage       uint64         `json:"kitty_storage,omitzero"`
+	CursorBlink        bool           `json:"cursor_blink,omitzero"`
+	NoGraphemeClusters bool           `json:"no_grapheme_clusters,omitzero"`
 }
 
 type castTerm struct {

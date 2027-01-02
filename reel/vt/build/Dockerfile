@@ -42,6 +42,10 @@ COPY hyperlink-id.patch /hyperlink-id.patch
 # with SGR 6 also setting blink, so everything that reads blink stays as it was.
 COPY rapid-blink.patch /rapid-blink.patch
 
+# Ghostty always has grapheme clustering (mode 2027), which many terminals
+# don't. The patch adds an option that leaves it out.
+COPY grapheme-cluster.patch /grapheme-cluster.patch
+
 # ghostty_type_json describes the C API's struct layouts, in 76 KB of JSON that
 # only cmd/genabi reads. It is taken from a first build with every export, and
 # written to /ghostty-vt.json. The patch exports a hash of it, which the real
@@ -66,6 +70,7 @@ RUN mkdir -p /src \
 	&& git apply /hyperlink-id.patch \
 	&& git apply /rapid-blink.patch \
 	&& git apply /type-json-hash.patch \
+	&& git apply /grapheme-cluster.patch \
 	&& zig build -Demit-lib-vt -Dtarget=wasm32-freestanding -Dcpu=generic -Doptimize=ReleaseSmall \
 	&& grep -aoz '{"schema":.*}' zig-out/bin/ghostty-vt.wasm | tr -d '\0' > /ghostty-vt.json \
 	&& test -s /ghostty-vt.json \

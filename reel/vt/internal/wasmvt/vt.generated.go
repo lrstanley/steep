@@ -13880,7 +13880,7 @@ l1:
 	store64(mem, uint64(uint32(v0)), uint64(v3))
 }
 func (m *Module) Xghostty_type_json_hash() int64 {
-	return int64(-0x2f226cd07ff97698)
+	return int64(-0x28c2568d7793880f)
 }
 func (m *Module) Xghostty_build_info(v0, v1 int32) int32 {
 	mem := m.memory
@@ -25177,6 +25177,7 @@ func (m *Module) fn264(v0, v1, v2, v3 int32) {
 		mem[uint64(uint32(v7))+460] = byte(i32(1))
 		store64(mem, uint64(uint32(v7))+452, uint64(v6))
 		store32(mem, uint64(uint32(v7))+448, uint32(0))
+		mem[uint64(uint32(v7))+443] = byte(i32(1))
 		mem[uint64(uint32(v7))+463] = byte(i32(0))
 		store64(mem, uint64(uint32(v7))+464, uint64(0x800000))
 		t5 := int64(load64(mem, uint64(uint32(i32(0)))+246504))
@@ -82593,17 +82594,30 @@ func (m *Module) fn585(v0, v1 int32) {
 	t6 := int32(load32(mem, uint64(uint32(v2))+16))
 	v5 = t6
 	{
-		if v1 != int32(5522) {
-			goto l0
+		{
+			if v1 == int32(2027) {
+				goto l0
+			}
+			if v1 != int32(5522) {
+				goto l1
+			}
+			t7 := int32(load32(mem, uint64(uint32(v0))+360))
+			p8 := int32(0)
+			if t7 != 0 {
+				p8 = v4
+			}
+			v4 = p8
+			goto l1
 		}
-		t7 := int32(load32(mem, uint64(uint32(v0))+360))
-		p8 := int32(0)
-		if t7 != 0 {
-			p8 = v4
+	l0:
+		t9 := int32(mem[uint64(uint32(v0))+443])
+		p10 := int32(0)
+		if t9&int32(1) != 0 {
+			p10 = v4
 		}
-		v4 = p8
+		v4 = p10
 	}
-l0:
+l1:
 	mem[uint64(uint32(v2))+29] = byte(v3)
 	mem[uint64(uint32(v2))+28] = byte(v4)
 	store32(mem, uint64(uint32(v2))+24, uint32(v5))
@@ -89670,319 +89684,323 @@ l2:
 	m.g0 = v1 + int32(32)
 }
 func (m *Module) fn688(v0, v1, v2 int32) int32 {
-	var v3, v4, v5 int32
-	var v6, v7 int64
+	var v3, v4 int32
+	var v5, v6 int64
 	t0 := m.g0
 	v3 = t0 - int32(176)
 	m.g0 = v3
 	mem := m.memory
-	t1 := int32(load32(mem, uint64(uint32(v0))+288))
-	v4 = t1 + int32(16)
-	{
-		v5 = v1 & int32(0xffff)
-		if v5 != int32(2026) {
-			goto l0
-		}
+	v4 = v1 & int32(0xffff)
+	switch v4 + int32(-2026) {
+	case 1:
 		v1 = int32(0)
-		t2 := int64(load64(mem, uint64(uint32(v4))))
-		t3 := v2
-		v6 = t2
-		if (t3^int32(int64(uint64(v6)>>37)))&int32(1) == 0 {
-			goto l1
+		t1 := int32(mem[uint64(uint32(v0))+443])
+		if t1&int32(1) == 0 {
+			goto l3
 		}
-		t5 := v4
-		t6 := v6 & int64(0xffdfffffffff)
-		p4 := int64(0)
-		if v2&int32(1) != 0 {
-			p4 = int64(0x2000000000)
+		t2 := int32(load32(mem, uint64(uint32(v0))+288))
+		m.fn689(t2+int32(16), int32(2027), v2)
+		mem = m.memory
+		goto l3
+	case 0:
+		v1 = int32(0)
+		t3 := int32(load32(mem, uint64(uint32(v0))+288))
+		t4 := v2
+		v4 = t3 + int32(16)
+		t5 := m.fn552(v4, int32(2026))
+		mem = m.memory
+		if (t4^t5)&int32(1) == 0 {
+			goto l3
 		}
-		store64(mem, uint64(uint32(t5)), uint64(t6|p4))
-		t7 := int32(load32(mem, uint64(uint32(v0))+368))
-		v4 = t7
+		m.fn689(v4, int32(2026), v2)
+		mem = m.memory
+		t6 := int32(load32(mem, uint64(uint32(v0))+368))
+		v4 = t6
 		if v4 == 0 {
-			goto l1
+			goto l3
 		}
 		m.t0[uint(v4)].(func(int32, int32))(v0, v2)
 		mem = m.memory
-		goto l1
-	}
-l0:
-	m.fn689(v4, v1, v2)
-	mem = m.memory
-	v1 = int32(0)
-	switch v5 + int32(-1000) {
-	case 0:
-		t64 := int32(load32(mem, uint64(uint32(v0))+288))
-		v0 = t64
-		t65 := int64(load64(mem, uint64(uint32(v0))+8))
-		v7 = t65
-		t66 := int64(load64(mem, uint64(uint32(v0))))
-		v6 = t66
-		if v2&int32(1) != 0 {
-			store64(mem, uint64(uint32(v0))+8, uint64(v7&int64(0xffffff)))
-			store64(mem, uint64(uint32(v0)), uint64(v6&int64(-0x7fffffff9)|int64(16)))
-			goto l1
-		}
-		store64(mem, uint64(uint32(v0)), uint64(v6&int64(-0x7fffffff9)))
-		store64(mem, uint64(uint32(v0))+8, uint64(v7&int64(0xffffff)))
-		goto l1
-	case 1, 4, 7, 8, 9, 10, 11, 12, 13, 14:
-		goto l1
-	case 2:
-		t67 := int32(load32(mem, uint64(uint32(v0))+288))
-		v0 = t67
-		t68 := int64(load64(mem, uint64(uint32(v0))+8))
-		v7 = t68
-		t69 := int64(load64(mem, uint64(uint32(v0))))
-		v6 = t69
-		if v2&int32(1) != 0 {
-			store64(mem, uint64(uint32(v0))+8, uint64(v7&int64(0xffffff)))
-			store64(mem, uint64(uint32(v0)), uint64(v6&int64(-0x7fffffff9)|int64(24)))
-			goto l1
-		}
-		store64(mem, uint64(uint32(v0)), uint64(v6&int64(-0x7fffffff9)))
-		store64(mem, uint64(uint32(v0))+8, uint64(v7&int64(0xffffff)))
-		goto l1
-	case 3:
-		t70 := int32(load32(mem, uint64(uint32(v0))+288))
-		v0 = t70
-		t71 := int64(load64(mem, uint64(uint32(v0))+8))
-		v7 = t71
-		t72 := int64(load64(mem, uint64(uint32(v0))))
-		v6 = t72
-		if v2&int32(1) != 0 {
-			store64(mem, uint64(uint32(v0))+8, uint64(v7&int64(0xffffff)))
-			store64(mem, uint64(uint32(v0)), uint64(v6&int64(-0x7fffffff9)|int64(32)))
-			goto l1
-		}
-		store64(mem, uint64(uint32(v0)), uint64(v6&int64(-0x7fffffff9)))
-		store64(mem, uint64(uint32(v0))+8, uint64(v7&int64(0xffffff)))
-		goto l1
+		goto l3
 	default:
-		switch v5 + int32(-3) {
+		t7 := int32(load32(mem, uint64(uint32(v0))+288))
+		m.fn689(t7+int32(16), v1, v2)
+		mem = m.memory
+		v1 = int32(0)
+		switch v4 + int32(-1000) {
 		case 0:
-			t15 := int32(load32(mem, uint64(uint32(v0))+288))
-			t16 := v3
-			v0 = t15
-			t17 := int32(load32(mem, uint64(uint32(v0))+68))
-			t18 := int64(load64(mem, uint64(uint32(t17))+536))
-			store64(mem, uint64(uint32(t16))+8, uint64(t18))
-			{
-				{
-					t19 := int64(load64(mem, uint64(uint32(v0))+16))
-					v6 = t19
-					if v6&int64(0x4000) != int64(0) {
-						goto l22
-					}
-					store64(mem, uint64(uint32(v0))+16, uint64(v6&int64(0xffffffffbfdf)))
-					goto l23
-				}
-			l22:
-				store64(mem, uint64(uint32(v3))+32, uint64(0))
-				t20 := v0
-				t21 := v6 & int64(0xffffffffffdf)
-				v2 = v2 & int32(1)
-				p22 := int64(0)
-				if v2 != 0 {
-					p22 = int64(32)
-				}
-				store64(mem, uint64(uint32(t20))+16, uint64(t21|p22))
-				store32(mem, uint64(uint32(v3))+40, uint32(0))
-				t23 := int32(load16(mem, uint64(uint32(v0))+1340))
-				store16(mem, uint64(uint32(v3))+46, uint16(t23))
-				t25 := v3
-				p24 := int32(80)
-				if v2 != 0 {
-					p24 = int32(132)
-				}
-				store16(mem, uint64(uint32(t25))+44, uint16(p24))
-				t26 := m.fn690(v0, v3+int32(8), v3+int32(32))
-				mem = m.memory
-				v1 = t26
-				if v1&int32(0xffff) != 0 {
-					goto l1
-				}
-				m.fn683(v0, int32(2), int32(0))
-				mem = m.memory
-				m.fn654(v0, int32(1), int32(1))
-				mem = m.memory
-			}
-		l23:
-			v1 = int32(0)
-			goto l1
-		case 1, 2, 4, 5:
-			goto l1
-		case 6:
-			t61 := int32(load32(mem, uint64(uint32(v0))+288))
-			v0 = t61
-			t62 := int64(load64(mem, uint64(uint32(v0))+8))
-			v7 = t62
-			t63 := int64(load64(mem, uint64(uint32(v0))))
-			v6 = t63
+			t64 := int32(load32(mem, uint64(uint32(v0))+288))
+			v0 = t64
+			t65 := int64(load64(mem, uint64(uint32(v0))+8))
+			v6 = t65
+			t66 := int64(load64(mem, uint64(uint32(v0))))
+			v5 = t66
 			if v2&int32(1) != 0 {
-				store64(mem, uint64(uint32(v0))+8, uint64(v7&int64(0xffffff)))
-				store64(mem, uint64(uint32(v0)), uint64(v6&int64(-0x7fffffff9)|int64(8)))
-				goto l1
+				store64(mem, uint64(uint32(v0))+8, uint64(v6&int64(0xffffff)))
+				store64(mem, uint64(uint32(v0)), uint64(v5&int64(-0x7fffffff9)|int64(16)))
+				goto l3
 			}
-			store64(mem, uint64(uint32(v0)), uint64(v6&int64(-0x7fffffff9)))
-			store64(mem, uint64(uint32(v0))+8, uint64(v7&int64(0xffffff)))
-			goto l1
+			store64(mem, uint64(uint32(v0)), uint64(v5&int64(-0x7fffffff9)))
+			store64(mem, uint64(uint32(v0))+8, uint64(v6&int64(0xffffff)))
+			goto l3
+		case 1, 4, 7, 8, 9, 10, 11, 12, 13, 14:
+			goto l3
+		case 2:
+			t67 := int32(load32(mem, uint64(uint32(v0))+288))
+			v0 = t67
+			t68 := int64(load64(mem, uint64(uint32(v0))+8))
+			v6 = t68
+			t69 := int64(load64(mem, uint64(uint32(v0))))
+			v5 = t69
+			if v2&int32(1) != 0 {
+				store64(mem, uint64(uint32(v0))+8, uint64(v6&int64(0xffffff)))
+				store64(mem, uint64(uint32(v0)), uint64(v5&int64(-0x7fffffff9)|int64(24)))
+				goto l3
+			}
+			store64(mem, uint64(uint32(v0)), uint64(v5&int64(-0x7fffffff9)))
+			store64(mem, uint64(uint32(v0))+8, uint64(v6&int64(0xffffff)))
+			goto l3
+		case 3:
+			t70 := int32(load32(mem, uint64(uint32(v0))+288))
+			v0 = t70
+			t71 := int64(load64(mem, uint64(uint32(v0))+8))
+			v6 = t71
+			t72 := int64(load64(mem, uint64(uint32(v0))))
+			v5 = t72
+			if v2&int32(1) != 0 {
+				store64(mem, uint64(uint32(v0))+8, uint64(v6&int64(0xffffff)))
+				store64(mem, uint64(uint32(v0)), uint64(v5&int64(-0x7fffffff9)|int64(32)))
+				goto l3
+			}
+			store64(mem, uint64(uint32(v0)), uint64(v5&int64(-0x7fffffff9)))
+			store64(mem, uint64(uint32(v0))+8, uint64(v6&int64(0xffffff)))
+			goto l3
 		default:
-			switch v5 + int32(-1047) {
+			switch v4 + int32(-3) {
 			case 0:
-				t11 := int32(load32(mem, uint64(uint32(v0))+288))
-				t12 := m.fn682(t11, int32(1), v2)
-				mem = m.memory
-				v1 = t12
-				goto l1
-			case 1:
-				t60 := int32(load32(mem, uint64(uint32(v0))+288))
-				v0 = t60
+				t21 := int32(load32(mem, uint64(uint32(v0))+288))
+				t22 := v3
+				v0 = t21
+				t23 := int32(load32(mem, uint64(uint32(v0))+68))
+				t24 := int64(load64(mem, uint64(uint32(t23))+536))
+				store64(mem, uint64(uint32(t22))+8, uint64(t24))
+				{
+					{
+						t25 := int64(load64(mem, uint64(uint32(v0))+16))
+						v5 = t25
+						if v5&int64(0x4000) != int64(0) {
+							goto l23
+						}
+						store64(mem, uint64(uint32(v0))+16, uint64(v5&int64(0xffffffffbfdf)))
+						goto l24
+					}
+				l23:
+					store64(mem, uint64(uint32(v3))+32, uint64(0))
+					t26 := v0
+					t27 := v5 & int64(0xffffffffffdf)
+					v2 = v2 & int32(1)
+					p28 := int64(0)
+					if v2 != 0 {
+						p28 = int64(32)
+					}
+					store64(mem, uint64(uint32(t26))+16, uint64(t27|p28))
+					store32(mem, uint64(uint32(v3))+40, uint32(0))
+					t29 := int32(load16(mem, uint64(uint32(v0))+1340))
+					store16(mem, uint64(uint32(v3))+46, uint16(t29))
+					t31 := v3
+					p30 := int32(80)
+					if v2 != 0 {
+						p30 = int32(132)
+					}
+					store16(mem, uint64(uint32(t31))+44, uint16(p30))
+					t32 := m.fn690(v0, v3+int32(8), v3+int32(32))
+					mem = m.memory
+					v1 = t32
+					if v1&int32(0xffff) != 0 {
+						goto l3
+					}
+					m.fn683(v0, int32(2), int32(0))
+					mem = m.memory
+					m.fn654(v0, int32(1), int32(1))
+					mem = m.memory
+				}
+			l24:
+				v1 = int32(0)
+				goto l3
+			case 1, 2, 4, 5:
+				goto l3
+			case 6:
+				t61 := int32(load32(mem, uint64(uint32(v0))+288))
+				v0 = t61
+				t62 := int64(load64(mem, uint64(uint32(v0))+8))
+				v6 = t62
+				t63 := int64(load64(mem, uint64(uint32(v0))))
+				v5 = t63
 				if v2&int32(1) != 0 {
-					goto l24
+					store64(mem, uint64(uint32(v0))+8, uint64(v6&int64(0xffffff)))
+					store64(mem, uint64(uint32(v0)), uint64(v5&int64(-0x7fffffff9)|int64(8)))
+					goto l3
 				}
-				m.fn687(v0)
-				mem = m.memory
-				goto l1
-			case 2:
-				t13 := int32(load32(mem, uint64(uint32(v0))+288))
-				t14 := m.fn682(t13, int32(2), v2)
-				mem = m.memory
-				v1 = t14
-				goto l1
+				store64(mem, uint64(uint32(v0)), uint64(v5&int64(-0x7fffffff9)))
+				store64(mem, uint64(uint32(v0))+8, uint64(v6&int64(0xffffff)))
+				goto l3
 			default:
-				if v5 == int32(47) {
-					t9 := int32(load32(mem, uint64(uint32(v0))+288))
-					t10 := m.fn682(t9, int32(0), v2)
+				switch v4 + int32(-1047) {
+				case 0:
+					t17 := int32(load32(mem, uint64(uint32(v0))+288))
+					t18 := m.fn682(t17, int32(1), v2)
 					mem = m.memory
-					v1 = t10
-					goto l1
-				}
-				if v5 == int32(69) {
+					v1 = t18
+					goto l3
+				case 1:
+					t60 := int32(load32(mem, uint64(uint32(v0))+288))
+					v0 = t60
 					if v2&int32(1) != 0 {
-						goto l1
+						goto l25
 					}
-					v1 = int32(0)
-					t57 := int32(load32(mem, uint64(uint32(v0))+288))
-					store16(mem, uint64(uint32(t57))+1348, uint16(i32(0)))
-					t58 := int32(load32(mem, uint64(uint32(v0))+288))
-					v0 = t58
-					t59 := int32(load16(mem, uint64(uint32(v0))+1342))
-					store16(mem, uint64(uint32(v0))+1350, uint16(t59+int32(-1)))
-					goto l1
-				}
-				if v5 == int32(2033) {
-					if v2&int32(1) == 0 {
-						goto l1
-					}
-					m.fn691(v0)
+					m.fn687(v0)
 					mem = m.memory
-					goto l1
-				}
-				if v5 == int32(2048) {
-					if v2&int32(1) == 0 {
-						goto l1
+					goto l3
+				case 2:
+					t19 := int32(load32(mem, uint64(uint32(v0))+288))
+					t20 := m.fn682(t19, int32(2), v2)
+					mem = m.memory
+					v1 = t20
+					goto l3
+				default:
+					if v4 == int32(47) {
+						t15 := int32(load32(mem, uint64(uint32(v0))+288))
+						t16 := m.fn682(t15, int32(0), v2)
+						mem = m.memory
+						v1 = t16
+						goto l3
 					}
-					t27 := int32(load32(mem, uint64(uint32(v0))+324))
-					v2 = t27
+					if v4 == int32(69) {
+						if v2&int32(1) != 0 {
+							goto l3
+						}
+						v1 = int32(0)
+						t57 := int32(load32(mem, uint64(uint32(v0))+288))
+						store16(mem, uint64(uint32(t57))+1348, uint16(i32(0)))
+						t58 := int32(load32(mem, uint64(uint32(v0))+288))
+						v0 = t58
+						t59 := int32(load16(mem, uint64(uint32(v0))+1342))
+						store16(mem, uint64(uint32(v0))+1350, uint16(t59+int32(-1)))
+						goto l3
+					}
+					if v4 == int32(2033) {
+						if v2&int32(1) == 0 {
+							goto l3
+						}
+						m.fn691(v0)
+						mem = m.memory
+						goto l3
+					}
+					if v4 != int32(2048) {
+						goto l3
+					}
+					if v2&int32(1) == 0 {
+						goto l3
+					}
+					t8 := int32(load32(mem, uint64(uint32(v0))+324))
+					v2 = t8
 					if v2 == 0 {
-						goto l1
+						goto l3
 					}
 					m.t0[uint(v2)].(func(int32, int32))(v3+int32(16), v0)
 					mem = m.memory
-					t28 := int32(mem[uint64(uint32(v3))+28])
-					if t28&int32(1) == 0 {
-						goto l1
+					t9 := int32(mem[uint64(uint32(v3))+28])
+					if t9&int32(1) == 0 {
+						goto l3
 					}
 					store64(mem, uint64(uint32(v3))+168, uint64(127))
 					store32(mem, uint64(uint32(v3))+160, uint32(163568))
 					store32(mem, uint64(uint32(v3))+164, uint32(v3+int32(32)))
-					t29 := m.fn668(v3+int32(160), int32(0), v3+int32(16))
+					t10 := m.fn668(v3+int32(160), int32(0), v3+int32(16))
 					mem = m.memory
-					if t29&int32(0xffff) != 0 {
-						goto l1
+					if t10&int32(0xffff) != 0 {
+						goto l3
 					}
-					t30 := int32(load32(mem, uint64(uint32(v3))+172))
-					t31 := v3 + int32(32)
-					v2 = t30
-					mem[uint64(uint32(t31+v2))] = byte(i32(0))
-					t32 := int32(load32(mem, uint64(uint32(v0))+292))
-					v4 = t32
+					t11 := int32(load32(mem, uint64(uint32(v3))+172))
+					t12 := v3 + int32(32)
+					v2 = t11
+					mem[uint64(uint32(t12+v2))] = byte(i32(0))
+					t13 := int32(load32(mem, uint64(uint32(v0))+292))
+					v4 = t13
 					if v4 == 0 {
-						goto l1
+						goto l3
 					}
 					m.t0[uint(v4)].(func(int32, int32, int32))(v0, v3+int32(32), v2)
 					mem = m.memory
-					goto l1
+					goto l3
 				}
-				goto l1
+			case 3:
+				t14 := int32(load32(mem, uint64(uint32(v0))+288))
+				m.fn654(t14, int32(1), int32(1))
+				mem = m.memory
+				goto l3
 			}
-		case 3:
-			t8 := int32(load32(mem, uint64(uint32(v0))+288))
-			m.fn654(t8, int32(1), int32(1))
-			mem = m.memory
-			goto l1
+		case 5:
+			t33 := int32(load32(mem, uint64(uint32(v0))+288))
+			v0 = t33
+			t34 := int64(load64(mem, uint64(uint32(v0))+8))
+			store64(mem, uint64(uint32(v0))+8, uint64(t34&int64(0xfffff8)))
+			t35 := int64(load64(mem, uint64(uint32(v0))))
+			t37 := v0
+			t38 := t35 & int64(0x7ffffffff)
+			p36 := int64(0)
+			if v2&int32(1) != 0 {
+				p36 = int64(0x800000000)
+			}
+			store64(mem, uint64(uint32(t37)), uint64(t38|p36))
+			goto l3
+		case 6:
+			t39 := int32(load32(mem, uint64(uint32(v0))+288))
+			v0 = t39
+			t40 := int64(load64(mem, uint64(uint32(v0))+8))
+			store64(mem, uint64(uint32(v0))+8, uint64(t40&int64(0xfffff8)))
+			t41 := int64(load64(mem, uint64(uint32(v0))))
+			t43 := v0
+			t44 := t41 & int64(0x7ffffffff)
+			p42 := int64(0)
+			if v2&int32(1) != 0 {
+				p42 = int64(0x1000000000)
+			}
+			store64(mem, uint64(uint32(t43)), uint64(t44|p42))
+			goto l3
+		case 15:
+			t45 := int32(load32(mem, uint64(uint32(v0))+288))
+			v0 = t45
+			t46 := int64(load64(mem, uint64(uint32(v0))+8))
+			store64(mem, uint64(uint32(v0))+8, uint64(t46&int64(0xfffff8)))
+			t47 := int64(load64(mem, uint64(uint32(v0))))
+			t49 := v0
+			t50 := t47 & int64(0x7ffffffff)
+			p48 := int64(0)
+			if v2&int32(1) != 0 {
+				p48 = int64(0x1800000000)
+			}
+			store64(mem, uint64(uint32(t49)), uint64(t50|p48))
+			goto l3
+		case 16:
+			t51 := int32(load32(mem, uint64(uint32(v0))+288))
+			v0 = t51
+			t52 := int64(load64(mem, uint64(uint32(v0))+8))
+			store64(mem, uint64(uint32(v0))+8, uint64(t52&int64(0xfffff8)))
+			t53 := int64(load64(mem, uint64(uint32(v0))))
+			t55 := v0
+			t56 := t53 & int64(0x7ffffffff)
+			p54 := int64(0)
+			if v2&int32(1) != 0 {
+				p54 = int64(0x2000000000)
+			}
+			store64(mem, uint64(uint32(t55)), uint64(t56|p54))
+			goto l3
 		}
-	case 5:
-		t33 := int32(load32(mem, uint64(uint32(v0))+288))
-		v0 = t33
-		t34 := int64(load64(mem, uint64(uint32(v0))+8))
-		store64(mem, uint64(uint32(v0))+8, uint64(t34&int64(0xfffff8)))
-		t35 := int64(load64(mem, uint64(uint32(v0))))
-		t37 := v0
-		t38 := t35 & int64(0x7ffffffff)
-		p36 := int64(0)
-		if v2&int32(1) != 0 {
-			p36 = int64(0x800000000)
-		}
-		store64(mem, uint64(uint32(t37)), uint64(t38|p36))
-		goto l1
-	case 6:
-		t39 := int32(load32(mem, uint64(uint32(v0))+288))
-		v0 = t39
-		t40 := int64(load64(mem, uint64(uint32(v0))+8))
-		store64(mem, uint64(uint32(v0))+8, uint64(t40&int64(0xfffff8)))
-		t41 := int64(load64(mem, uint64(uint32(v0))))
-		t43 := v0
-		t44 := t41 & int64(0x7ffffffff)
-		p42 := int64(0)
-		if v2&int32(1) != 0 {
-			p42 = int64(0x1000000000)
-		}
-		store64(mem, uint64(uint32(t43)), uint64(t44|p42))
-		goto l1
-	case 15:
-		t45 := int32(load32(mem, uint64(uint32(v0))+288))
-		v0 = t45
-		t46 := int64(load64(mem, uint64(uint32(v0))+8))
-		store64(mem, uint64(uint32(v0))+8, uint64(t46&int64(0xfffff8)))
-		t47 := int64(load64(mem, uint64(uint32(v0))))
-		t49 := v0
-		t50 := t47 & int64(0x7ffffffff)
-		p48 := int64(0)
-		if v2&int32(1) != 0 {
-			p48 = int64(0x1800000000)
-		}
-		store64(mem, uint64(uint32(t49)), uint64(t50|p48))
-		goto l1
-	case 16:
-		t51 := int32(load32(mem, uint64(uint32(v0))+288))
-		v0 = t51
-		t52 := int64(load64(mem, uint64(uint32(v0))+8))
-		store64(mem, uint64(uint32(v0))+8, uint64(t52&int64(0xfffff8)))
-		t53 := int64(load64(mem, uint64(uint32(v0))))
-		t55 := v0
-		t56 := t53 & int64(0x7ffffffff)
-		p54 := int64(0)
-		if v2&int32(1) != 0 {
-			p54 = int64(0x2000000000)
-		}
-		store64(mem, uint64(uint32(t55)), uint64(t56|p54))
-		goto l1
+	l25:
+		m.fn680(v0)
 	}
-l24:
-	m.fn680(v0)
-l1:
+l3:
 	m.g0 = v3 + int32(176)
 	return v1
 }
@@ -158378,17 +158396,17 @@ func (m *Module) Xghostty_terminal_set(v0, v1, v2 int32) int32 {
 												}
 												{
 													if v2 != 0 {
-														goto l103
+														goto l104
 													}
 													v2 = int32(0x4000000)
-													goto l104
-												l103:
+													goto l105
+												l104:
 													t130 := int32(load32(mem, uint64(uint32(v2))))
 													v2 = t130
 												}
-											l104:
+											l105:
 												store32(mem, uint64(uint32(v0))+424, uint32(v2))
-												goto l54
+												goto l55
 											case 41:
 												if v0 == 0 {
 													goto l0
@@ -158397,36 +158415,36 @@ func (m *Module) Xghostty_terminal_set(v0, v1, v2 int32) int32 {
 												v0 = t131
 												{
 													if v2 != 0 {
-														goto l105
+														goto l106
 													}
 													v5 = int64(4096)
-													goto l106
-												l105:
+													goto l107
+												l106:
 													t132 := int64(mem[uint64(uint32(v2))])
 													v5 = t132 << 12
 												}
-											l106:
+											l107:
 												t133 := int64(load64(mem, uint64(uint32(v0))+8))
 												store64(mem, uint64(uint32(v0))+8, uint64(t133&int64(0xffefff)|v5))
-												goto l54
+												goto l55
 											case 42:
 												if v0 == 0 {
 													goto l0
 												}
 												store32(mem, uint64(uint32(v0))+2796, uint32(v2))
-												goto l54
+												goto l55
 											case 43:
 												if v0 == 0 {
 													goto l0
 												}
 												store32(mem, uint64(uint32(v0))+2772, uint32(v2))
-												goto l54
+												goto l55
 											case 44:
 												if v0 == 0 {
 													goto l0
 												}
 												store32(mem, uint64(uint32(v0))+2776, uint32(v2))
-												goto l54
+												goto l55
 											case 45:
 												if v0 == 0 {
 													goto l0
@@ -158435,12 +158453,12 @@ func (m *Module) Xghostty_terminal_set(v0, v1, v2 int32) int32 {
 												v1 = int32(0)
 												{
 													if v2 == 0 {
-														goto l107
+														goto l108
 													}
 													t134 := int32(mem[uint64(uint32(v2))])
 													v1 = t134
 												}
-											l107:
+											l108:
 												mem[uint64(uint32(v0))+442] = byte(v1 & int32(1))
 												goto l0
 											case 47:
@@ -158456,6 +158474,12 @@ func (m *Module) Xghostty_terminal_set(v0, v1, v2 int32) int32 {
 												}
 												store32(mem, uint64(uint32(t136))+340, uint32(p135))
 												goto l0
+											case 48:
+												if v0 == 0 {
+													goto l0
+												}
+												store32(mem, uint64(uint32(v0))+2800, uint32(v2))
+												goto l55
 											case 23:
 												if v0 == 0 {
 													goto l0
@@ -158469,12 +158493,12 @@ func (m *Module) Xghostty_terminal_set(v0, v1, v2 int32) int32 {
 													t2 := int32(load32(mem, uint64(uint32(p1))))
 													v2 = t2
 													if uint32(v2) > uint32(3) {
-														goto l50
+														goto l51
 													}
 													t3 := int32(load32(mem, uint64(uint32(v2<<2))+409628))
 													v1 = t3
 												}
-											l50:
+											l51:
 												t4 := int32(load16(mem, uint64(uint32(v1))))
 												v2 = t4
 												if v2&int32(256) == 0 {
@@ -158497,11 +158521,11 @@ func (m *Module) Xghostty_terminal_set(v0, v1, v2 int32) int32 {
 													goto l0
 												}
 												if v2 != 0 {
-													goto l51
+													goto l52
 												}
 												v1 = int32(0)
 												v2 = int32(163395)
-												goto l52
+												goto l53
 											case 46:
 												if v0 == 0 {
 													goto l0
@@ -158509,7 +158533,7 @@ func (m *Module) Xghostty_terminal_set(v0, v1, v2 int32) int32 {
 												v1 = int32(0)
 												{
 													if v2 == 0 {
-														goto l53
+														goto l54
 													}
 													t7 := int32(mem[uint64(uint32(v2))])
 													v1 = t7
@@ -158517,17 +158541,26 @@ func (m *Module) Xghostty_terminal_set(v0, v1, v2 int32) int32 {
 														goto l0
 													}
 												}
-											l53:
+											l54:
 												t8 := int32(load32(mem, uint64(uint32(v0))+2712))
 												v2 = t8
 												mem[uint64(uint32(v2))+1356] = byte(v1 & int32(31))
 												t9 := int64(load64(mem, uint64(uint32(v2))+8))
 												store64(mem, uint64(uint32(v2))+8, uint64(t9&int64(16776223)|int64(uint32(v1))&int64(31)<<5))
-												goto l54
-											case 48:
+												goto l55
+											case 49:
 												if v0 != 0 {
-													store32(mem, uint64(uint32(v0))+2800, uint32(v2))
-													goto l54
+													v4 = int32(1)
+													{
+														if v2 == 0 {
+															goto l109
+														}
+														t137 := int32(mem[uint64(uint32(v2))])
+														v4 = t137
+													}
+												l109:
+													mem[uint64(uint32(v0))+443] = byte(v4 & int32(1))
+													goto l55
 												}
 												goto l0
 											default:
@@ -158538,73 +158571,73 @@ func (m *Module) Xghostty_terminal_set(v0, v1, v2 int32) int32 {
 													goto l0
 												}
 												store32(mem, uint64(uint32(v0))+2724, uint32(v2))
-												goto l54
+												goto l55
 											case 2:
 												if v0 == 0 {
 													goto l0
 												}
 												store32(mem, uint64(uint32(v0))+2728, uint32(v2))
-												goto l54
+												goto l55
 											case 3:
 												if v0 == 0 {
 													goto l0
 												}
 												store32(mem, uint64(uint32(v0))+2732, uint32(v2))
-												goto l54
+												goto l55
 											case 4:
 												if v0 == 0 {
 													goto l0
 												}
 												store32(mem, uint64(uint32(v0))+2748, uint32(v2))
-												goto l54
+												goto l55
 											case 5:
 												if v0 == 0 {
 													goto l0
 												}
 												store32(mem, uint64(uint32(v0))+2752, uint32(v2))
-												goto l54
+												goto l55
 											case 6:
 												if v0 == 0 {
 													goto l0
 												}
 												store32(mem, uint64(uint32(v0))+2756, uint32(v2))
-												goto l54
+												goto l55
 											case 7:
 												if v0 == 0 {
 													goto l0
 												}
 												store32(mem, uint64(uint32(v0))+2780, uint32(v2))
-												goto l54
+												goto l55
 											case 8:
 												if v0 == 0 {
 													goto l0
 												}
 												store32(mem, uint64(uint32(v0))+2736, uint32(v2))
-												goto l54
+												goto l55
 											case 9:
 												if v0 == 0 {
 													goto l0
 												}
 												store32(mem, uint64(uint32(v0))+2744, uint32(v2))
-												goto l54
+												goto l55
 											case 10:
 												if v0 == 0 {
 													goto l0
 												}
 												{
 													if v2 != 0 {
-														goto l56
+														goto l57
 													}
 													v2 = int32(163395)
 													v4 = int32(0)
-													goto l57
-												l56:
+													goto l58
+												l57:
 													t10 := int32(load32(mem, uint64(uint32(v2))+4))
 													v4 = t10
 													t11 := int32(load32(mem, uint64(uint32(v2))))
 													v2 = t11
 												}
-											l57:
+											l58:
 												t12 := int32(load32(mem, uint64(uint32(v0))+2712))
 												t13 := m.fn834(t12, v2, v4)
 												mem = m.memory
@@ -158620,18 +158653,18 @@ func (m *Module) Xghostty_terminal_set(v0, v1, v2 int32) int32 {
 												}
 												{
 													if v2 != 0 {
-														goto l58
+														goto l59
 													}
 													v2 = int32(163395)
 													v4 = int32(0)
-													goto l59
-												l58:
+													goto l60
+												l59:
 													t15 := int32(load32(mem, uint64(uint32(v2))+4))
 													v4 = t15
 													t16 := int32(load32(mem, uint64(uint32(v2))))
 													v2 = t16
 												}
-											l59:
+											l60:
 												t17 := int32(load32(mem, uint64(uint32(v0))+2712))
 												t18 := m.fn829(t17, v2, v4)
 												mem = m.memory
@@ -158649,25 +158682,25 @@ func (m *Module) Xghostty_terminal_set(v0, v1, v2 int32) int32 {
 												v4 = t20
 												{
 													if v2 != 0 {
-														goto l60
+														goto l61
 													}
 													v2 = int32(255824)
-													goto l61
-												l60:
+													goto l62
+												l61:
 													mem[uint64(uint32(v3))+12] = byte(i32(1))
 													t21 := int32(load16(mem, uint64(uint32(v2))))
 													t22 := int32(mem[uint64(uint32(v2))+2])
 													store32(mem, uint64(uint32(v3))+8, uint32(t21|t22<<16))
 													v2 = v3 + int32(8)
 												}
-											l61:
+											l62:
 												t23 := int64(load64(mem, uint64(uint32(v2))))
 												store64(mem, uint64(uint32(v4))+232, uint64(t23))
 												t24 := int32(load32(mem, uint64(uint32(v0))+2712))
 												v2 = t24
 												t25 := int64(load64(mem, uint64(uint32(v2))+8))
 												store64(mem, uint64(uint32(v2))+8, uint64((t25|int64(65536))&int64(0xffffff)))
-												goto l54
+												goto l55
 											case 13:
 												if v0 == 0 {
 													goto l0
@@ -158676,25 +158709,25 @@ func (m *Module) Xghostty_terminal_set(v0, v1, v2 int32) int32 {
 												v4 = t26
 												{
 													if v2 != 0 {
-														goto l62
+														goto l63
 													}
 													v2 = int32(255824)
-													goto l63
-												l62:
+													goto l64
+												l63:
 													mem[uint64(uint32(v3))+12] = byte(i32(1))
 													t27 := int32(load16(mem, uint64(uint32(v2))))
 													t28 := int32(mem[uint64(uint32(v2))+2])
 													store32(mem, uint64(uint32(v3))+8, uint32(t27|t28<<16))
 													v2 = v3 + int32(8)
 												}
-											l63:
+											l64:
 												t29 := int64(load64(mem, uint64(uint32(v2))))
 												store64(mem, uint64(uint32(v4))+216, uint64(t29))
 												t30 := int32(load32(mem, uint64(uint32(v0))+2712))
 												v2 = t30
 												t31 := int64(load64(mem, uint64(uint32(v2))+8))
 												store64(mem, uint64(uint32(v2))+8, uint64((t31|int64(65536))&int64(0xffffff)))
-												goto l54
+												goto l55
 											case 14:
 												if v0 == 0 {
 													goto l0
@@ -158703,25 +158736,25 @@ func (m *Module) Xghostty_terminal_set(v0, v1, v2 int32) int32 {
 												v4 = t32
 												{
 													if v2 != 0 {
-														goto l64
+														goto l65
 													}
 													v2 = int32(255824)
-													goto l65
-												l64:
+													goto l66
+												l65:
 													mem[uint64(uint32(v3))+12] = byte(i32(1))
 													t33 := int32(load16(mem, uint64(uint32(v2))))
 													t34 := int32(mem[uint64(uint32(v2))+2])
 													store32(mem, uint64(uint32(v3))+8, uint32(t33|t34<<16))
 													v2 = v3 + int32(8)
 												}
-											l65:
+											l66:
 												t35 := int64(load64(mem, uint64(uint32(v2))))
 												store64(mem, uint64(uint32(v4))+248, uint64(t35))
 												t36 := int32(load32(mem, uint64(uint32(v0))+2712))
 												v2 = t36
 												t37 := int64(load64(mem, uint64(uint32(v2))+8))
 												store64(mem, uint64(uint32(v2))+8, uint64((t37|int64(65536))&int64(0xffffff)))
-												goto l54
+												goto l55
 											case 15:
 												if v0 == 0 {
 													goto l0
@@ -158735,57 +158768,57 @@ func (m *Module) Xghostty_terminal_set(v0, v1, v2 int32) int32 {
 												v1 = v4 + int32(256)
 												if v2 != 0 {
 													v4 = int32(0)
-												l69:
+												l70:
 													if v4 != int32(1024) {
 														t42 := int32(load16(mem, uint64(uint32(v2))))
 														t43 := int32(mem[uint64(uint32(v2+int32(2)))])
 														store32(mem, uint64(uint32(v3+int32(8)+v4)), uint32(t42|t43<<16))
 														v2 = v2 + int32(3)
 														v4 = v4 + int32(4)
-														goto l69
+														goto l70
 													}
 													v2 = v3 + int32(8)
-													goto l67
+													goto l68
 												}
 												v2 = int32(252564)
-												goto l67
+												goto l68
 											case 16:
 												if v0 == 0 {
 													goto l0
 												}
 												if v2 != 0 {
-													t137 := int64(load64(mem, uint64(uint32(v2))))
-													v5 = t137
-													t138 := v5
-													var p139 int32
+													t138 := int64(load64(mem, uint64(uint32(v2))))
+													v5 = t138
+													t139 := v5
+													var p140 int32
 													if uint64(v5) < uint64(0x100000000) {
-														p139 = 1
+														p140 = 1
 													}
-													v2 = p139
-													p140 := int64(0x100000000)
+													v2 = p140
+													p141 := int64(0x100000000)
 													if v2 != 0 {
-														p140 = t138
+														p141 = t139
 													}
-													p141 := int32(-1)
+													p142 := int32(-1)
 													if v2 != 0 {
-														p141 = int32(p140)
+														p142 = int32(p141)
 													}
-													v4 = p141
-													goto l71
+													v4 = p142
+													goto l72
 												}
 												v4 = int32(10000000)
-												goto l71
+												goto l72
 											case 17:
 												if v0 == 0 {
 													goto l0
 												}
 												if v2 != 0 {
-													t142 := int32(mem[uint64(uint32(v2))])
-													v2 = t142
-													goto l73
+													t143 := int32(mem[uint64(uint32(v2))])
+													v2 = t143
+													goto l74
 												}
 												v2 = int32(0)
-												goto l73
+												goto l74
 											case 18:
 												if v0 == 0 {
 													goto l0
@@ -158802,7 +158835,7 @@ func (m *Module) Xghostty_terminal_set(v0, v1, v2 int32) int32 {
 														store32(mem, uint64(uint32(v3))+1096, uint32(v4+int32(72)))
 														t61 := int32(mem[uint64(uint32(v4))+80])
 														mem[uint64(uint32(v3))+1100] = byte(t61 & int32(3))
-													l79:
+													l80:
 														{
 															m.fn982(v3+int32(8), v3+int32(1096))
 															mem = m.memory
@@ -158811,24 +158844,24 @@ func (m *Module) Xghostty_terminal_set(v0, v1, v2 int32) int32 {
 																t65 := int32(load32(mem, uint64(uint32(v0))+2716))
 																v2 = t65
 																if v2 == 0 {
-																	goto l80
+																	goto l81
 																}
 																t66 := int32(load32(mem, uint64(uint32(v0))+2720))
 																v4 = t66
 																if v4 == 0 {
-																	goto l80
+																	goto l81
 																}
 																t67 := int32(load32(mem, uint64(uint32(v6))+12))
 																m.t0[uint(t67)].(func(int32, int32, int32, int32, int32))(v7, v2, v4, int32(0), int32(0))
 																mem = m.memory
-																goto l80
+																goto l81
 															}
 															t63 := int32(load32(mem, uint64(uint32(v3))+12))
 															t64 := int32(load32(mem, uint64(uint32(t63))))
 															v2 = t64
 															store64(mem, uint64(uint32(v2))+500, uint64(72340172838076673))
 															store32(mem, uint64(uint32(v2))+508, uint32(16843009))
-															goto l79
+															goto l80
 														}
 													}
 													v4 = int32(-1)
@@ -158855,7 +158888,7 @@ func (m *Module) Xghostty_terminal_set(v0, v1, v2 int32) int32 {
 													v4 = t53
 													t54 := int32(load32(mem, uint64(uint32(v3))+1096))
 													v1 = t54
-												l76:
+												l77:
 													{
 														m.fn982(v3+int32(8), v3+int32(1064))
 														mem = m.memory
@@ -158864,17 +158897,17 @@ func (m *Module) Xghostty_terminal_set(v0, v1, v2 int32) int32 {
 															t58 := int32(load32(mem, uint64(uint32(v0))+2716))
 															v2 = t58
 															if v2 == 0 {
-																goto l77
+																goto l78
 															}
 															t59 := int32(load32(mem, uint64(uint32(v0))+2720))
 															v8 = t59
 															if v8 == 0 {
-																goto l77
+																goto l78
 															}
 															t60 := int32(load32(mem, uint64(uint32(v6))+12))
 															m.t0[uint(t60)].(func(int32, int32, int32, int32, int32))(v7, v2, v8, int32(0), int32(0))
 															mem = m.memory
-															goto l77
+															goto l78
 														}
 														t56 := int32(load32(mem, uint64(uint32(v3))+12))
 														t57 := int32(load32(mem, uint64(uint32(t56))))
@@ -158882,7 +158915,7 @@ func (m *Module) Xghostty_terminal_set(v0, v1, v2 int32) int32 {
 														mem[uint64(uint32(v2))+508] = byte(i32(0))
 														store32(mem, uint64(uint32(v2))+504, uint32(v4))
 														store32(mem, uint64(uint32(v2))+500, uint32(v1))
-														goto l76
+														goto l77
 													}
 												}
 											case 19:
@@ -158890,12 +158923,12 @@ func (m *Module) Xghostty_terminal_set(v0, v1, v2 int32) int32 {
 													goto l0
 												}
 												if v2 != 0 {
-													t143 := int32(mem[uint64(uint32(v2))])
-													v2 = t143
-													goto l82
+													t144 := int32(mem[uint64(uint32(v2))])
+													v2 = t144
+													goto l83
 												}
 												v2 = int32(0)
-												goto l82
+												goto l83
 											case 20:
 												if v0 == 0 {
 													goto l0
@@ -158912,7 +158945,7 @@ func (m *Module) Xghostty_terminal_set(v0, v1, v2 int32) int32 {
 													v5 = t68
 													mem[uint64(uint32(v0))+276] = byte(i32(3))
 													store64(mem, uint64(uint32(v0))+268, uint64(v5|v5<<32))
-													goto l54
+													goto l55
 												}
 											case 21:
 												if v0 == 0 {
@@ -158922,24 +158955,24 @@ func (m *Module) Xghostty_terminal_set(v0, v1, v2 int32) int32 {
 													if v2 == 0 {
 														t71 := int32(mem[uint64(uint32(v0))+276])
 														mem[uint64(uint32(v0))+276] = byte(t71 & int32(254))
-														goto l54
+														goto l55
 													}
 													t69 := int32(load32(mem, uint64(uint32(v2))))
 													store32(mem, uint64(uint32(v0))+268, uint32(t69))
 													t70 := int32(mem[uint64(uint32(v0))+276])
 													mem[uint64(uint32(v0))+276] = byte(t70 | int32(1))
-													goto l54
+													goto l55
 												}
 											case 22:
 												if v0 == 0 {
 													goto l0
 												}
 												if v2 == 0 {
-													t144 := int32(load32(mem, uint64(uint32(v0))+2712))
-													t145 := int32(load32(mem, uint64(uint32(t144))+68))
-													m.fn685(t145)
+													t145 := int32(load32(mem, uint64(uint32(v0))+2712))
+													t146 := int32(load32(mem, uint64(uint32(t145))+68))
+													m.fn685(t146)
 													mem = m.memory
-													goto l54
+													goto l55
 												}
 												m.fn1162(v3+int32(8), v2)
 												mem = m.memory
@@ -158972,7 +159005,7 @@ func (m *Module) Xghostty_terminal_set(v0, v1, v2 int32) int32 {
 														{
 															t84 := int32(load16(mem, uint64(uint32(v3))+1132))
 															if t84 != 0 {
-																goto l88
+																goto l89
 															}
 															t85 := int32(load32(mem, uint64(uint32(v3))+1128))
 															v1 = t85
@@ -158988,12 +159021,12 @@ func (m *Module) Xghostty_terminal_set(v0, v1, v2 int32) int32 {
 																mem[uint64(uint32(v3))+1088] = byte(i32(1))
 																mem[uint64(uint32(v3))+0x444] = byte(v4 & int32(1))
 																v0 = v3 + int32(1064)
-																goto l87
+																goto l88
 															}
 															m.fn215(v0, v1)
 															mem = m.memory
 														}
-													l88:
+													l89:
 														v4 = int32(-1)
 														goto l0
 													}
@@ -159002,7 +159035,7 @@ func (m *Module) Xghostty_terminal_set(v0, v1, v2 int32) int32 {
 													v6 = t80
 													t81 := int32(load32(mem, uint64(uint32(v3))+1032))
 													v1 = t81
-													goto l87
+													goto l88
 												}
 											case 24:
 												if v0 == 0 {
@@ -159011,11 +159044,11 @@ func (m *Module) Xghostty_terminal_set(v0, v1, v2 int32) int32 {
 												v4 = int32(0)
 												v1 = int32(0)
 												if v2 == 0 {
-													goto l90
+													goto l91
 												}
 												t89 := int32(mem[uint64(uint32(v2))])
 												v1 = t89
-												goto l90
+												goto l91
 											case 25:
 												if v0 == 0 {
 													goto l0
@@ -159023,7 +159056,7 @@ func (m *Module) Xghostty_terminal_set(v0, v1, v2 int32) int32 {
 												{
 													{
 														if v2 == 0 {
-															goto l91
+															goto l92
 														}
 														t90 := int32(mem[uint64(uint32(v0))+280])
 														t91 := v0
@@ -159038,15 +159071,15 @@ func (m *Module) Xghostty_terminal_set(v0, v1, v2 int32) int32 {
 														}
 														mem[uint64(uint32(t91))+280] = byte(t93 | (t94 | p95))
 														if v2 == 0 {
-															goto l92
+															goto l93
 														}
-														goto l54
+														goto l55
 													}
-												l91:
+												l92:
 													t96 := int32(mem[uint64(uint32(v0))+280])
 													mem[uint64(uint32(v0))+280] = byte(t96 & int32(253))
 												}
-											l92:
+											l93:
 												t97 := int32(load32(mem, uint64(uint32(v0))+2712))
 												t98 := v3
 												v2 = t97
@@ -159055,13 +159088,13 @@ func (m *Module) Xghostty_terminal_set(v0, v1, v2 int32) int32 {
 												store64(mem, uint64(uint32(t98))+8, uint64(t100))
 												m.fn891(v2+int32(40), v3+int32(8))
 												mem = m.memory
-												goto l54
+												goto l55
 											case 26:
 												if v0 == 0 {
 													goto l0
 												}
 												store32(mem, uint64(uint32(v0))+2760, uint32(v2))
-												goto l54
+												goto l55
 											case 27:
 												if v0 == 0 {
 													goto l0
@@ -159087,11 +159120,11 @@ func (m *Module) Xghostty_terminal_set(v0, v1, v2 int32) int32 {
 													store32(mem, uint64(uint32(v3))+1096, uint32(t104))
 													v7 = v3 + int32(1096)
 													v4 = v3 + int32(1064)
-													goto l94
+													goto l95
 												}
 												v7 = int32(254468)
 												v4 = int32(254472)
-												goto l94
+												goto l95
 											case 29:
 												if v0 == 0 {
 													goto l0
@@ -159100,27 +159133,27 @@ func (m *Module) Xghostty_terminal_set(v0, v1, v2 int32) int32 {
 												v0 = t105
 												if v2 != 0 {
 													mem[uint64(uint32(v3))+1096] = byte(i32(1))
-													t146 := int32(load32(mem, uint64(uint32(v2))))
-													store32(mem, uint64(uint32(v3))+8, uint32(t146))
+													t147 := int32(load32(mem, uint64(uint32(v2))))
+													store32(mem, uint64(uint32(v3))+8, uint32(t147))
 													v1 = v3 + int32(8)
 													v4 = v3 + int32(1096)
-													goto l96
+													goto l97
 												}
 												v1 = int32(255824)
 												v4 = int32(255828)
-												goto l96
+												goto l97
 											case 30:
 												if v0 == 0 {
 													goto l0
 												}
 												store32(mem, uint64(uint32(v0))+2740, uint32(v2))
-												goto l54
+												goto l55
 											case 31:
 												if v0 == 0 {
 													goto l0
 												}
 												store32(mem, uint64(uint32(v0))+2764, uint32(v2))
-												goto l54
+												goto l55
 											case 32:
 												if v0 == 0 {
 													goto l0
@@ -159129,12 +159162,12 @@ func (m *Module) Xghostty_terminal_set(v0, v1, v2 int32) int32 {
 												v1 = int32(0)
 												{
 													if v2 == 0 {
-														goto l97
+														goto l98
 													}
 													t106 := int32(load32(mem, uint64(uint32(v2))))
 													v1 = t106
 												}
-											l97:
+											l98:
 												m.fn270(v0, v1)
 												mem = m.memory
 												goto l0
@@ -159146,12 +159179,12 @@ func (m *Module) Xghostty_terminal_set(v0, v1, v2 int32) int32 {
 												v1 = int32(0)
 												{
 													if v2 == 0 {
-														goto l98
+														goto l99
 													}
 													t107 := int32(mem[uint64(uint32(v2))])
 													v1 = t107
 												}
-											l98:
+											l99:
 												mem[uint64(uint32(v0))+441] = byte(v1 & int32(1))
 												goto l0
 											case 34:
@@ -159179,16 +159212,16 @@ func (m *Module) Xghostty_terminal_set(v0, v1, v2 int32) int32 {
 												t113 := int32(load16(mem, uint64(uint32(v3))+8))
 												v2 = t113
 												if uint32(v2) > uint32(25) {
-													goto l99
+													goto l100
 												}
 												v6 = i32_shl(int32(1), v2)
 												if v6&int32(33554866) != 0 {
-													goto l100
+													goto l101
 												}
 												if v6&int32(4680) != 0 {
 													goto l0
 												}
-												goto l99
+												goto l100
 											case 35:
 												if v0 == 0 {
 													goto l0
@@ -159215,7 +159248,7 @@ func (m *Module) Xghostty_terminal_set(v0, v1, v2 int32) int32 {
 												t120 := int32(load16(mem, uint64(uint32(v3))+8))
 												m.fn689(t119+int32(16), t120, v1)
 												mem = m.memory
-												goto l54
+												goto l55
 											case 36:
 												if v0 == 0 {
 													goto l0
@@ -159237,32 +159270,32 @@ func (m *Module) Xghostty_terminal_set(v0, v1, v2 int32) int32 {
 												v1 = int32(0)
 												{
 													if v2 == 0 {
-														goto l101
+														goto l102
 													}
 													t123 := int32(load32(mem, uint64(uint32(v2))))
 													v1 = t123
 												}
-											l101:
+											l102:
 												store32(mem, uint64(uint32(v0))+468, uint32(v1))
 												store32(mem, uint64(uint32(v0))+264, uint32(v1))
 												goto l0
 											}
-										l51:
+										l52:
 											t124 := int32(load32(mem, uint64(uint32(v2))+4))
 											v1 = t124
 											t125 := int32(load32(mem, uint64(uint32(v2))))
 											v2 = t125
 										}
-									l52:
+									l53:
 										if uint32(v1) > uint32(128) {
 											goto l0
 										}
 										v6 = v0 + int32(2964)
 										if v1 == 0 {
-											goto l102
+											goto l103
 										}
 										memory_copy(mem, uint32(v6), uint32(v2), uint32(v1))
-									l102:
+									l103:
 										store32(mem, uint64(uint32(v0))+436, uint32(v1))
 										v4 = int32(0)
 										t127 := v0
@@ -159273,194 +159306,194 @@ func (m *Module) Xghostty_terminal_set(v0, v1, v2 int32) int32 {
 										store32(mem, uint64(uint32(t127))+432, uint32(p126))
 										goto l0
 									}
-								l99:
+								l100:
 									v6 = v2 + int32(-1000)
 									if uint32(v6) > uint32(16) {
-										goto l108
+										goto l110
 									}
 									v6 = i32_shl(int32(1), v6)
 									if v6&int32(98413) != 0 {
 										goto l0
 									}
 									if v6&int32(144) != 0 {
-										goto l100
+										goto l101
 									}
-								l108:
+								l110:
 									v6 = v2 + int32(-1035)
 									if uint32(v6) > uint32(14) {
-										goto l109
+										goto l111
 									}
 									v6 = i32_shl(int32(1), v6)
 									if v6&int32(1043) != 0 {
-										goto l100
+										goto l101
 									}
 									if v6&int32(0x7000) != 0 {
 										goto l0
 									}
-								l109:
+								l111:
 									switch v2 + int32(-2026) {
 									case 0, 7:
 										goto l0
 									case 1, 5:
-										goto l100
+										goto l101
 									case 2, 3, 4, 6:
-										goto l110
+										goto l112
 									default:
 										switch v2 + int32(-66) {
 										case 0, 1:
-											goto l100
+											goto l101
 										case 2:
-											goto l110
+											goto l112
 										case 3:
 											goto l0
 										default:
 											switch v2 + int32(-45) {
 											case 0:
-												goto l100
+												goto l101
 											case 1:
-												goto l110
+												goto l112
 											case 2:
 												goto l0
 											default:
 												switch v2 + int32(-32770) {
 												case 0, 2:
-													goto l100
+													goto l101
 												case 1:
-													goto l110
+													goto l112
 												default:
 													if v2 == int32(40) {
-														goto l100
+														goto l101
 													}
 													if v2 == int32(2004) {
-														goto l100
+														goto l101
 													}
 													if v2 == int32(2048) {
-														goto l100
+														goto l101
 													}
 													if v2 == int32(5522) {
-														goto l100
+														goto l101
 													}
-													var p147 int32
+													var p148 int32
 													if v2 == int32(9001) {
-														p147 = 1
+														p148 = 1
 													}
-													_ = p147
+													_ = p148
 												}
 											}
 										}
 									}
-								l100:
-									t148 := int32(load32(mem, uint64(uint32(v0))+2712))
-									v0 = t148
+								l101:
+									t149 := int32(load32(mem, uint64(uint32(v0))+2712))
+									v0 = t149
 									m.fn689(v0+int32(16), v2, v1)
 									mem = m.memory
 									m.fn689(v0+int32(32), v2, v1)
 									mem = m.memory
-									goto l54
+									goto l55
 								}
-							l110:
+							l112:
 								panic("wasm2go: unreachable")
-							l96:
+							l97:
 								v2 = int32(0)
 								{
-									t149 := int32(mem[uint64(uint32(v0))+80])
-									if t149&int32(1) == 0 {
-										goto l115
+									t150 := int32(mem[uint64(uint32(v0))+80])
+									if t150&int32(1) == 0 {
+										goto l117
 									}
-									t150 := int32(load32(mem, uint64(uint32(v0))+72))
-									v2 = t150
+									t151 := int32(load32(mem, uint64(uint32(v0))+72))
+									v2 = t151
 								}
-							l115:
+							l117:
 								v0 = int32(-1)
 								{
-									t151 := int32(mem[uint64(uint32(v4))])
-									if t151&int32(1) == 0 {
-										goto l116
+									t152 := int32(mem[uint64(uint32(v4))])
+									if t152&int32(1) == 0 {
+										goto l118
 									}
-									t152 := int32(load32(mem, uint64(uint32(v1))))
-									v0 = t152
+									t153 := int32(load32(mem, uint64(uint32(v1))))
+									v0 = t153
 								}
-							l116:
+							l118:
 								store32(mem, uint64(uint32(v2))+384, uint32(v0))
 								m.fn533(v2+int32(376), v2+int32(144), int32(1))
 								mem = m.memory
-								t153 := int64(load64(mem, uint64(uint32(v2))+432))
-								store64(mem, uint64(uint32(v2))+432, uint64(t153+int64(1)))
-								goto l54
+								t154 := int64(load64(mem, uint64(uint32(v2))+432))
+								store64(mem, uint64(uint32(v2))+432, uint64(t154+int64(1)))
+								goto l55
 							}
-						l94:
+						l95:
 							v2 = int32(0)
 							{
-								t154 := int32(mem[uint64(uint32(v0))+80])
-								if t154&int32(1) == 0 {
-									goto l117
+								t155 := int32(mem[uint64(uint32(v0))+80])
+								if t155&int32(1) == 0 {
+									goto l119
 								}
-								t155 := int32(load32(mem, uint64(uint32(v0))+72))
-								v2 = t155
+								t156 := int32(load32(mem, uint64(uint32(v0))+72))
+								v2 = t156
 							}
-						l117:
+						l119:
 							v0 = v2 + int32(376)
 							v6 = v2 + int32(144)
 							v1 = int32(-1)
 							{
-								t156 := int32(mem[uint64(uint32(v4))])
-								if t156&int32(1) == 0 {
-									goto l118
+								t157 := int32(mem[uint64(uint32(v4))])
+								if t157&int32(1) == 0 {
+									goto l120
 								}
-								t157 := int32(load32(mem, uint64(uint32(v7))))
-								v1 = t157
+								t158 := int32(load32(mem, uint64(uint32(v7))))
+								v1 = t158
 							}
-						l118:
+						l120:
 							store32(mem, uint64(uint32(v0)), uint32(v1))
 							m.fn533(v0, v6, int32(0))
 							mem = m.memory
 							{
-								t158 := int32(load32(mem, uint64(uint32(v0))))
-								if t158 != 0 {
-									goto l119
+								t159 := int32(load32(mem, uint64(uint32(v0))))
+								if t159 != 0 {
+									goto l121
 								}
 								mem[uint64(uint32(v2))+428] = byte(i32(0))
 							}
-						l119:
+						l121:
 							{
-								t159 := int32(mem[uint64(uint32(v4))])
-								if t159&int32(1) == 0 {
+								t160 := int32(mem[uint64(uint32(v4))])
+								if t160&int32(1) == 0 {
 									mem[uint64(uint32(v2))+628] = byte(i32(0))
-									t166 := int64(load64(mem, uint64(uint32(v2))+432))
-									store64(mem, uint64(uint32(v2))+432, uint64(t166+int64(1)))
-									goto l54
+									t167 := int64(load64(mem, uint64(uint32(v2))+432))
+									store64(mem, uint64(uint32(v2))+432, uint64(t167+int64(1)))
+									goto l55
 								}
-								t160 := int32(load32(mem, uint64(uint32(v7))))
-								t161 := v2
-								v0 = t160
-								var p162 int32
+								t161 := int32(load32(mem, uint64(uint32(v7))))
+								t162 := v2
+								v0 = t161
+								var p163 int32
 								if v0 == 0 {
-									p162 = 1
+									p163 = 1
 								}
-								mem[uint64(uint32(t161))+628] = byte(p162)
-								t163 := int64(load64(mem, uint64(uint32(v2))+432))
-								store64(mem, uint64(uint32(v2))+432, uint64(t163+int64(1)))
+								mem[uint64(uint32(t162))+628] = byte(p163)
+								t164 := int64(load64(mem, uint64(uint32(v2))+432))
+								store64(mem, uint64(uint32(v2))+432, uint64(t164+int64(1)))
 								if v0 != 0 {
-									goto l54
+									goto l55
 								}
-								t164 := int64(load64(mem, uint64(uint32(v2))+528))
-								store64(mem, uint64(uint32(v3))+8, uint64(t164))
+								t165 := int64(load64(mem, uint64(uint32(v2))+528))
+								store64(mem, uint64(uint32(v3))+8, uint64(t165))
 								m.fn740(v2+int32(432), v3+int32(8), v2)
 								mem = m.memory
 								m.fn695(v6)
 								mem = m.memory
 								m.fn529(v2)
 								mem = m.memory
-								t165 := int64(load64(mem, uint64(uint32(v2))+432))
-								store64(mem, uint64(uint32(v2))+432, uint64(t165+int64(1)))
-								goto l54
+								t166 := int64(load64(mem, uint64(uint32(v2))+432))
+								store64(mem, uint64(uint32(v2))+432, uint64(t166+int64(1)))
+								goto l55
 							}
-						l90:
-							t167 := int32(load32(mem, uint64(uint32(v0))+2712))
-							v2 = t167
+						l91:
+							t168 := int32(load32(mem, uint64(uint32(v0))+2712))
+							v2 = t168
 							store16(mem, uint64(uint32(v2))+1354, uint16(v1&int32(1)|int32(256)))
-							t168 := int32(mem[uint64(uint32(v2))+1352])
-							if t168&int32(1) == 0 {
+							t169 := int32(mem[uint64(uint32(v2))+1352])
+							if t169&int32(1) == 0 {
 								goto l0
 							}
 							v4 = int32(0)
@@ -159468,171 +159501,171 @@ func (m *Module) Xghostty_terminal_set(v0, v1, v2 int32) int32 {
 							mem = m.memory
 							goto l0
 						}
-					l87:
+					l88:
 						v4 = v2 + int32(544)
 						{
-							t169 := int32(mem[uint64(uint32(v2))+576])
-							if t169&int32(1) == 0 {
-								goto l121
+							t170 := int32(mem[uint64(uint32(v2))+576])
+							if t170&int32(1) == 0 {
+								goto l123
 							}
-							t170 := int32(load32(mem, uint64(uint32(v2))+548))
-							v7 = t170
-							t171 := int32(load32(mem, uint64(uint32(v2))+544))
-							v8 = t171
+							t171 := int32(load32(mem, uint64(uint32(v2))+548))
+							v7 = t171
+							t172 := int32(load32(mem, uint64(uint32(v2))+544))
+							v8 = t172
 							{
-								t172 := int32(mem[uint64(uint32(v2))+568])
-								if t172&int32(1) != 0 {
-									goto l122
+								t173 := int32(mem[uint64(uint32(v2))+568])
+								if t173&int32(1) != 0 {
+									goto l124
 								}
-								t173 := int32(load32(mem, uint64(uint32(v2))+572))
-								v1 = t173
+								t174 := int32(load32(mem, uint64(uint32(v2))+572))
+								v1 = t174
 								store32(mem, uint64(uint32(v3))+1100, uint32(v7))
 								store32(mem, uint64(uint32(v3))+1096, uint32(v8))
 								mem[uint64(uint32(v3))+1120] = byte(i32(0))
 								store32(mem, uint64(uint32(v3))+1124, uint32(v1))
-								t174 := v3
+								t175 := v3
 								v1 = v2 + int32(552)
-								t175 := int64(load64(mem, uint64(uint32(v1))))
-								store64(mem, uint64(uint32(t174))+1104, uint64(t175))
-								t176 := int64(load64(mem, uint64(uint32(v1))+8))
-								store64(mem, uint64(uint32(v3))+1112, uint64(t176))
-								t177 := v3
+								t176 := int64(load64(mem, uint64(uint32(v1))))
+								store64(mem, uint64(uint32(t175))+1104, uint64(t176))
+								t177 := int64(load64(mem, uint64(uint32(v1))+8))
+								store64(mem, uint64(uint32(v3))+1112, uint64(t177))
+								t178 := v3
 								v1 = v2 + int32(569)
-								t178 := int32(load16(mem, uint64(uint32(v1))))
-								store16(mem, uint64(uint32(t177))+1121, uint16(t178))
-								t179 := int32(mem[uint64(uint32(v1))+2])
-								mem[uint64(uint32(v3))+1123] = byte(t179)
+								t179 := int32(load16(mem, uint64(uint32(v1))))
+								store16(mem, uint64(uint32(t178))+1121, uint16(t179))
+								t180 := int32(mem[uint64(uint32(v1))+2])
+								mem[uint64(uint32(v3))+1123] = byte(t180)
 								m.fn731(v3+int32(1096), v2)
 								mem = m.memory
-								goto l121
-							}
-						l122:
-							if v8 == v1 {
 								goto l123
+							}
+						l124:
+							if v8 == v1 {
+								goto l125
 							}
 							if v8 == v6 {
-								goto l123
+								goto l125
 							}
 							m.fn215(v2+int32(144), v8)
 							mem = m.memory
-						l123:
+						l125:
 							if v7 == v1 {
-								goto l121
+								goto l123
 							}
 							if v7 == v6 {
-								goto l121
+								goto l123
 							}
 							m.fn215(v2+int32(144), v7)
 							mem = m.memory
 						}
-					l121:
+					l123:
 						mem[uint64(uint32(v2))+576] = byte(i32(1))
-						t180 := int64(load64(mem, uint64(uint32(v0))+24))
-						store64(mem, uint64(uint32(v4))+24, uint64(t180))
-						t181 := int64(load64(mem, uint64(uint32(v0))+16))
-						store64(mem, uint64(uint32(v4))+16, uint64(t181))
-						t182 := int64(load64(mem, uint64(uint32(v0))+8))
-						store64(mem, uint64(uint32(v4))+8, uint64(t182))
-						t183 := int64(load64(mem, uint64(uint32(v0))))
-						store64(mem, uint64(uint32(v4)), uint64(t183))
-						t184 := int32(mem[uint64(uint32(v2))+638])
-						mem[uint64(uint32(v2))+638] = byte(t184 | int32(1))
-						goto l54
+						t181 := int64(load64(mem, uint64(uint32(v0))+24))
+						store64(mem, uint64(uint32(v4))+24, uint64(t181))
+						t182 := int64(load64(mem, uint64(uint32(v0))+16))
+						store64(mem, uint64(uint32(v4))+16, uint64(t182))
+						t183 := int64(load64(mem, uint64(uint32(v0))+8))
+						store64(mem, uint64(uint32(v4))+8, uint64(t183))
+						t184 := int64(load64(mem, uint64(uint32(v0))))
+						store64(mem, uint64(uint32(v4)), uint64(t184))
+						t185 := int32(mem[uint64(uint32(v2))+638])
+						mem[uint64(uint32(v2))+638] = byte(t185 | int32(1))
+						goto l55
 					}
-				l82:
-					t185 := int32(load32(mem, uint64(uint32(v0))+2712))
-					t186 := v3
-					v0 = t185
-					store32(mem, uint64(uint32(t186))+1096, uint32(v0+int32(72)))
-					t187 := int32(mem[uint64(uint32(v0))+80])
-					mem[uint64(uint32(v3))+1100] = byte(t187 & int32(3))
+				l83:
+					t186 := int32(load32(mem, uint64(uint32(v0))+2712))
+					t187 := v3
+					v0 = t186
+					store32(mem, uint64(uint32(t187))+1096, uint32(v0+int32(72)))
+					t188 := int32(mem[uint64(uint32(v0))+80])
+					mem[uint64(uint32(v3))+1100] = byte(t188 & int32(3))
 					v2 = v2 & int32(1)
-				l124:
+				l126:
 					{
 						m.fn982(v3+int32(8), v3+int32(1096))
 						mem = m.memory
-						t188 := int32(mem[uint64(uint32(v3))+16])
-						if t188&int32(1) == 0 {
-							goto l54
+						t189 := int32(mem[uint64(uint32(v3))+16])
+						if t189&int32(1) == 0 {
+							goto l55
 						}
-						t189 := int32(load32(mem, uint64(uint32(v3))+12))
-						t190 := int32(load32(mem, uint64(uint32(t189))))
-						mem[uint64(uint32(t190))+513] = byte(v2)
-						goto l124
+						t190 := int32(load32(mem, uint64(uint32(v3))+12))
+						t191 := int32(load32(mem, uint64(uint32(t190))))
+						mem[uint64(uint32(t191))+513] = byte(v2)
+						goto l126
 					}
 				}
-			l80:
+			l81:
 				v4 = int32(0)
 				store32(mem, uint64(uint32(v0))+2716, uint32(0))
-				goto l125
-			l77:
+				goto l127
+			l78:
 				store32(mem, uint64(uint32(v0))+2716, uint32(v1))
-			l125:
+			l127:
 				store32(mem, uint64(uint32(v0))+2720, uint32(v4))
-				goto l54
-			l73:
-				t191 := int32(load32(mem, uint64(uint32(v0))+2712))
-				t192 := v3
-				v0 = t191
-				store32(mem, uint64(uint32(t192))+1096, uint32(v0+int32(72)))
-				t193 := int32(mem[uint64(uint32(v0))+80])
-				mem[uint64(uint32(v3))+1100] = byte(t193 & int32(3))
+				goto l55
+			l74:
+				t192 := int32(load32(mem, uint64(uint32(v0))+2712))
+				t193 := v3
+				v0 = t192
+				store32(mem, uint64(uint32(t193))+1096, uint32(v0+int32(72)))
+				t194 := int32(mem[uint64(uint32(v0))+80])
+				mem[uint64(uint32(v3))+1100] = byte(t194 & int32(3))
 				v2 = v2 & int32(1)
-			l126:
+			l128:
 				{
 					m.fn982(v3+int32(8), v3+int32(1096))
 					mem = m.memory
-					t194 := int32(mem[uint64(uint32(v3))+16])
-					if t194&int32(1) == 0 {
-						goto l54
+					t195 := int32(mem[uint64(uint32(v3))+16])
+					if t195&int32(1) == 0 {
+						goto l55
 					}
-					t195 := int32(load32(mem, uint64(uint32(v3))+12))
-					t196 := int32(load32(mem, uint64(uint32(t195))))
-					mem[uint64(uint32(t196))+512] = byte(v2)
-					goto l126
+					t196 := int32(load32(mem, uint64(uint32(v3))+12))
+					t197 := int32(load32(mem, uint64(uint32(t196))))
+					mem[uint64(uint32(t197))+512] = byte(v2)
+					goto l128
 				}
 			}
-		l71:
-			t197 := int32(load32(mem, uint64(uint32(v0))+2712))
-			t198 := v3
-			v2 = t197
-			store32(mem, uint64(uint32(t198))+1032, uint32(v2+int32(72)))
-			t199 := int32(mem[uint64(uint32(v2))+80])
-			mem[uint64(uint32(v3))+1036] = byte(t199 & int32(3))
-		l127:
+		l72:
+			t198 := int32(load32(mem, uint64(uint32(v0))+2712))
+			t199 := v3
+			v2 = t198
+			store32(mem, uint64(uint32(t199))+1032, uint32(v2+int32(72)))
+			t200 := int32(mem[uint64(uint32(v2))+80])
+			mem[uint64(uint32(v3))+1036] = byte(t200 & int32(3))
+		l129:
 			{
 				m.fn982(v3+int32(8), v3+int32(1032))
 				mem = m.memory
-				t200 := int32(mem[uint64(uint32(v3))+16])
-				if t200&int32(1) == 0 {
-					goto l54
+				t201 := int32(mem[uint64(uint32(v3))+16])
+				if t201&int32(1) == 0 {
+					goto l55
 				}
-				t201 := int32(load32(mem, uint64(uint32(v3))+12))
-				t202 := int32(load32(mem, uint64(uint32(t201))))
-				t203 := v3
-				v2 = t202
-				t204 := int64(load64(mem, uint64(uint32(v2))+528))
-				store64(mem, uint64(uint32(t203))+1064, uint64(t204))
-				t205 := int64(load64(mem, uint64(uint32(v2))+536))
-				store64(mem, uint64(uint32(v3))+1096, uint64(t205))
+				t202 := int32(load32(mem, uint64(uint32(v3))+12))
+				t203 := int32(load32(mem, uint64(uint32(t202))))
+				t204 := v3
+				v2 = t203
+				t205 := int64(load64(mem, uint64(uint32(v2))+528))
+				store64(mem, uint64(uint32(t204))+1064, uint64(t205))
+				t206 := int64(load64(mem, uint64(uint32(v2))+536))
+				store64(mem, uint64(uint32(v3))+1096, uint64(t206))
 				m.fn738(v2+int32(432), v3+int32(1064), v3+int32(1096), v2, v4)
 				mem = m.memory
-				goto l127
+				goto l129
 			}
 		}
-	l67:
+	l68:
 		v4 = int32(-1)
-		t206 := m.fn977(v1, v3+int32(1096), v2)
+		t207 := m.fn977(v1, v3+int32(1096), v2)
 		mem = m.memory
-		if t206&int32(0xffff) != 0 {
+		if t207&int32(0xffff) != 0 {
 			goto l0
 		}
-		t207 := int32(load32(mem, uint64(uint32(v0))+2712))
-		v2 = t207
-		t208 := int64(load64(mem, uint64(uint32(v2))+8))
-		store64(mem, uint64(uint32(v2))+8, uint64((t208|int64(65536))&int64(0xffffff)))
+		t208 := int32(load32(mem, uint64(uint32(v0))+2712))
+		v2 = t208
+		t209 := int64(load64(mem, uint64(uint32(v2))+8))
+		store64(mem, uint64(uint32(v2))+8, uint64((t209|int64(65536))&int64(0xffffff)))
 	}
-l54:
+l55:
 	v4 = int32(0)
 l0:
 	m.g0 = v3 + int32(1136)

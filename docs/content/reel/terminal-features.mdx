@@ -179,7 +179,7 @@ When several tracking modes are set, the highest number wins. For formats the or
 - By name: 6 (DECOM), 7 (DECAWM), 66 (DECNKM), 67 (DECBKM), 69 (DECLRMM), 1048 (save cursor), and 2027 (grapheme clusters).
 - By number only: 3, 4, 8, 40, 45, 1007, 1035, 1036, 1039, 1045, 2033, 5522, and 9001.
 
-Mode 1001 isn't recognized.
+Mode 1001 isn't recognized, and neither is 2027 in a terminal opened with `vt.WithGraphemeClusters(false)` or `reel.WithGraphemeClusters(false)`. Each code point there takes its own width, as in the many terminals without the mode. A `.cast` keeps that in its `no_grapheme_clusters` header field.
 
 ## ANSI modes
 

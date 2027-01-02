@@ -83,6 +83,19 @@ h.SetClipboard("copied text")
 | `ColorANSI256` | 256 colors, the default (`TERM=xterm-256color`) |
 | `ColorTrueColor` | 24-bit color (`COLORTERM=truecolor`) |
 
+### Emoji width
+
+Terminals don't agree on how wide some emoji are. One with grapheme clustering (mode 2027) draws `⚙️` in two cells. One without it draws it in one, and a family emoji in as many as its members take. Bubble Tea asks the terminal which it is, and measures text to match.
+
+The harness's terminal has the mode. `WithGraphemeClusters(false)` runs your program on one that doesn't, such as to check that borders stay straight:
+
+```go
+h := steep.NewHarness(t, newModel(), steep.WithGraphemeClusters(false))
+h.Wait("⚙️").AssertSnapshot()
+```
+
+If a border moves, something measures text by grapheme whatever the terminal says, as `ansi.StringWidth` and `lipgloss.Width` do.
+
 ## Reading what the program told it
 
 A terminal holds more than a screen. Your program can set a title, move and hide the cursor, write to the clipboard, and report progress. The harness reads all of that from the emulator.

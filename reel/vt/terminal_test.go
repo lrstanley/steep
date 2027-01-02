@@ -17,6 +17,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/charmbracelet/x/ansi"
 )
 
 func TestWriteTextAndLinefeed(t *testing.T) {
@@ -529,6 +531,79 @@ func TestCursorBlinkOption(t *testing.T) {
 	if term.Cursor().Blink {
 		t.Error("a pooled terminal kept the last checkout's blink")
 	}
+}
+
+// TestNoGraphemeClusters checks that a program can neither turn mode 2027
+// on nor is told that it exists, however it asks, and that each code point then
+// takes its own width.
+func TestNoGraphemeClusters(t *testing.T) {
+	t.Parallel()
+	rt := NewRuntime(1)
+	mode := Mode{Number: 2027}
+	term, err := rt.Open(context.Background(), 20, 2, WithGraphemeClusters(false))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const query = "\x1b[?2027$p"
+	off := func(step string) {
+		t.Helper()
+		if on, ok := term.Mode(mode); on || ok {
+			t.Errorf("%s: Mode = %v, %v, want it not recognized", step, on, ok)
+		}
+		got, rerr := term.WriteReplies([]byte(query))
+		if rerr != nil {
+			t.Fatal(rerr)
+		}
+		if string(got) != "\x1b[?2027;0$y" {
+			t.Errorf("%s: reply = %q", step, got)
+		}
+		for text, want := range map[string]int{"ab": 2, "⚙️": 1, "👍🏽": 4, "👨‍👩‍👧": 6, "日本": 4} {
+			writeTerm(t, term, "\x1b[H\x1b[K"+text)
+			if x := term.Cursor().X; x != want || x != ansi.WcWidth.StringWidth(text) {
+				t.Errorf("%s: %q is %d wide, want %d", step, text, x, want)
+			}
+		}
+	}
+	off("opened")
+	for _, writes := range [][]string{
+		{"\x1b[?2027h"},
+		{"\x1b[?25;2027h"},
+		{"\x1b[?20", "27h"},
+		{"\x1b[?2027h\x1b[?2027s\x1b[?2027r"},
+		{"\x1bc\x1b[?2027h"},
+		{"\x1b[!p\x1b[?2027h"},
+	} {
+		for _, w := range writes {
+			writeTerm(t, term, w)
+		}
+		off(fmt.Sprintf("%q", writes))
+	}
+
+	snap, err := term.Snapshot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = term.Restore(snap); err != nil {
+		t.Fatal(err)
+	}
+	writeTerm(t, term, "\x1b[?2027h")
+	off("restored")
+	_ = term.Close()
+
+	term, err = rt.Open(context.Background(), 20, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = term.Close() })
+	writeTerm(t, term, "\x1b[?2027h⚙️")
+	if on, ok := term.Mode(mode); !on || !ok || term.Cursor().X != 2 {
+		t.Errorf("a pooled terminal kept the last checkout's: Mode = %v, %v, width %d", on, ok, term.Cursor().X)
+	}
+	// A snapshot has the terminal it was taken of, whichever it's restored to.
+	if err = term.Restore(snap); err != nil {
+		t.Fatal(err)
+	}
+	off("restored to another")
 }
 
 func TestScrollbackCap(t *testing.T) {

@@ -87,19 +87,20 @@ func load(ctx context.Context, data []byte, scale float64) (*inspector, error) {
 }
 
 type headerJSON struct {
-	Cols         int        `json:"cols"`
-	Rows         int        `json:"rows"`
-	Title        string     `json:"title,omitempty"`
-	SkipPristine bool       `json:"skip_pristine,omitempty"`
-	Scrollback   int        `json:"scrollback"`
-	CellWidth    int        `json:"cell_width,omitempty"`
-	CellHeight   int        `json:"cell_height,omitempty"`
-	KittyStorage uint64     `json:"kitty_storage,omitempty"`
-	CursorBlink  bool       `json:"cursor_blink,omitempty"`
-	Fg           string     `json:"fg,omitempty"`
-	Bg           string     `json:"bg,omitempty"`
-	Cursor       string     `json:"cursor,omitempty"`
-	Palette      [16]string `json:"palette"`
+	Cols               int        `json:"cols"`
+	Rows               int        `json:"rows"`
+	Title              string     `json:"title,omitempty"`
+	SkipPristine       bool       `json:"skip_pristine,omitempty"`
+	Scrollback         int        `json:"scrollback"`
+	CellWidth          int        `json:"cell_width,omitempty"`
+	CellHeight         int        `json:"cell_height,omitempty"`
+	KittyStorage       uint64     `json:"kitty_storage,omitempty"`
+	CursorBlink        bool       `json:"cursor_blink,omitempty"`
+	NoGraphemeClusters bool       `json:"no_grapheme_clusters,omitempty"`
+	Fg                 string     `json:"fg,omitempty"`
+	Bg                 string     `json:"bg,omitempty"`
+	Cursor             string     `json:"cursor,omitempty"`
+	Palette            [16]string `json:"palette"`
 }
 
 type summaryJSON struct {
@@ -138,9 +139,10 @@ func (x *inspector) summary() summaryJSON {
 		Header: headerJSON{
 			Cols: h.Cols, Rows: h.Rows, Title: h.Title, SkipPristine: h.SkipPristine,
 			Scrollback: h.Scrollback, CellWidth: h.CellWidth, CellHeight: h.CellHeight,
-			KittyStorage: h.KittyStorage,
-			CursorBlink:  h.CursorBlink,
-			Fg:           hex(h.Theme.Fg), Bg: hex(h.Theme.Bg), Cursor: hex(h.Theme.Cursor),
+			KittyStorage:       h.KittyStorage,
+			CursorBlink:        h.CursorBlink,
+			NoGraphemeClusters: h.NoGraphemeClusters,
+			Fg:                 hex(h.Theme.Fg), Bg: hex(h.Theme.Bg), Cursor: hex(h.Theme.Cursor),
 		},
 		Duration:      ms(x.tl.Duration()),
 		Events:        make([]eventJSON, len(x.events)),

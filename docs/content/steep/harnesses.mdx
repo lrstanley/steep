@@ -71,6 +71,7 @@ The ones you'll use most:
 | `WithWindowSize(w, h)` | The terminal's size. The default is 80 by 24. |
 | `WithTimeout(d)` | How long a wait may take. The default is 2s. |
 | `WithColor(p)` | The color support the terminal advertises. The default is `ColorANSI256`. |
+| `WithGraphemeClusters(false)` | A terminal without mode 2027, which measures some emoji differently. See [Emoji width](/steep/terminal#emoji-width). |
 | `WithEnvVars("K=V")` | The environment the program sees. |
 | `WithContext(ctx)` | The parent context of waits and the program. The default is the test's. |
 | `WithProgramOptions(...)` | Extra `tea.ProgramOption` values. |

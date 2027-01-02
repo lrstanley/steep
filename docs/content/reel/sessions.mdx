@@ -94,6 +94,7 @@ text, err = s.WaitSettle(ctx, 200*time.Millisecond, reel.SettleOnly(region.Rows(
 | `WithSource(enabled)`, `WithSourceSkip(pkgs...)` | Records where in Go source each mark and annotation came from |
 | `WithoutQueries()` | Leaves out query annotations |
 | `WithCellSize(w, h)` | Sets the pixel size of a cell that programs read |
+| `WithGraphemeClusters(false)` | Opens a terminal without [mode 2027](/reel/terminal-features#dec-private-modes), which measures some emoji differently |
 | `WithKittyFiles()`, `WithKittyStorage(n)` | Controls Kitty graphics. Storage is at most 64 MiB. |
 | `WithLimits(l)` | Holds the terminal to `l.Cells`, at the start and on each `Resize`; zero is the default of 250,000 cells (see [limits](/reel/exporting#limits)) |
 | `WithRuntime(rt)` | Opens the terminal from your own pool |

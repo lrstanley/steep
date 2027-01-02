@@ -16,7 +16,7 @@ package wasmvt
 const (
 	ABISchema         = 1
 	ABILibraryVersion = "1.1.0"
-	ABIHash           = uint64(0xd0dd932f80068968)
+	ABIHash           = uint64(0xd73da972886c77f1)
 	ABIPointerSize    = 4
 	ABIUsizeSize      = 4
 	ABIMaxAlignment   = 16
@@ -1381,6 +1381,7 @@ const (
 	TerminalOptionDeviceAttributes                    int32 = 9
 	TerminalOptionEnquiry                             int32 = 4
 	TerminalOptionGlyphProtocol                       int32 = 25
+	TerminalOptionGraphemeCluster                     int32 = 49
 	TerminalOptionInvalid                             int32 = 0
 	TerminalOptionKittyImageMediumFile                int32 = 17
 	TerminalOptionKittyImageMediumSharedMem           int32 = 19

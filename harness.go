@@ -171,6 +171,7 @@ func newHarness(tb testing.TB, opts []Option) *Harness {
 		reel.WithControlStrings(controls.add),
 		reel.WithScrollOnInput(cfg.scrollOnInput), reel.WithTypingDelay(cfg.typingDelay),
 		reel.WithSource(cfg.source), reel.WithSourceSkip(sourceSkip...),
+		reel.WithGraphemeClusters(!cfg.noClusters),
 	}
 	// Bubble Tea on Windows writes LF to mean only "down a row". Elsewhere,
 	// with no terminal for input, it expects LF to start a new line, as the

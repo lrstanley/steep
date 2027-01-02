@@ -47,6 +47,8 @@ type options struct {
 
 	// scrollOnInput is [WithScrollOnInput].
 	scrollOnInput bool
+	// noClusters is the opposite of [WithGraphemeClusters].
+	noClusters bool
 
 	stripANSI bool
 
@@ -244,6 +246,21 @@ func WithSettleOnly(regions ...region.Region) Option {
 func WithScrollOnInput(enable bool) Option {
 	return func(cfg *options) {
 		cfg.scrollOnInput = enable
+	}
+}
+
+// WithGraphemeClusters determines whether the terminal has grapheme clustering
+// (mode 2027), which it does by default. Many terminals don't, and place some
+// emoji in more or fewer cells, such as "⚙️" in one rather than two. Bubble Tea
+// asks for the mode and measures text to match, so a program that measures it
+// another way is drawn right with the mode and out of line without it. Turn it
+// off to test that.
+//
+// It applies to the terminal, so only to [NewHarness] and the other functions
+// that start one.
+func WithGraphemeClusters(enable bool) Option {
+	return func(cfg *options) {
+		cfg.noClusters = !enable
 	}
 }
 

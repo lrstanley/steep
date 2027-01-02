@@ -88,6 +88,9 @@ type termState struct {
 	checksumFlags ChecksumFlags
 	// cursorBlink is [WithCursorBlink]'s default, which a full reset keeps.
 	cursorBlink bool
+	// noClusters is the opposite of [WithGraphemeClusters], which a full reset
+	// keeps.
+	noClusters bool
 
 	// title is the last OSC 0 or OSC 2 window title.
 	title string
@@ -241,8 +244,9 @@ func (t *Terminal) Snapshot() (*Snapshot, error) {
 // Restore puts the terminal back as s captured it, from this terminal or
 // another of the same [Runtime], replacing everything it shows. It keeps
 // what was set when it was opened, such as [WithClock] and
-// [WithUnknownSequence], and the replies not yet read. Live [Search] values
-// are closed. A restore counts as a write for [Terminal.OutputSeq].
+// [WithUnknownSequence], and the replies not yet read. [WithCursorBlink] and
+// [WithGraphemeClusters] are as in s instead. Live [Search] values are closed.
+// A restore counts as a write for [Terminal.OutputSeq].
 func (t *Terminal) Restore(s *Snapshot) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -374,6 +378,9 @@ func (t *Terminal) applyRestoredOptionsLocked() error {
 		unknownMax = UnknownSequenceMaxBytes
 	}
 	if err := t.mod.SetU32Option(t.term, wasmvt.TerminalOptionUnknownMaxBytes, unknownMax); err != nil {
+		return err
+	}
+	if err := t.mod.SetBoolOption(t.term, wasmvt.TerminalOptionGraphemeCluster, !t.noClusters); err != nil {
 		return err
 	}
 	return t.reapplyLocked()

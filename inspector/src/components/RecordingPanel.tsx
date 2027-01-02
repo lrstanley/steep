@@ -74,6 +74,7 @@ export function RecordingPanel() {
           {!!h.cell_width && <InfoRow label="Cell size" mono>{`${h.cell_width}×${h.cell_height} px`}</InfoRow>}
           {!!h.kitty_storage && <InfoRow label="Kitty storage" mono>{h.kitty_storage}</InfoRow>}
           {h.cursor_blink && <InfoRow label="Cursor blink" mono>on</InfoRow>}
+          {h.no_grapheme_clusters && <InfoRow label="Grapheme clusters" mono>off</InfoRow>}
           {colors.map(([k, v]) => (
             <InfoRow key={k} label={k} mono>
               <span className="flex items-center gap-1.5">

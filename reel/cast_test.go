@@ -796,3 +796,38 @@ func TestCastCursorBlink(t *testing.T) {
 		t.Error("replay cursor does not blink")
 	}
 }
+
+// TestCastNoGraphemeClusters checks that a terminal without grapheme clusters
+// reaches the .cast header and the terminal a replay of it opens, so text is in
+// the cells it was recorded in.
+func TestCastNoGraphemeClusters(t *testing.T) {
+	t.Parallel()
+	s, err := Open(t.Context(), 8, 1, WithGraphemeClusters(false))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const out = "\x1b[?2027h⚙️|"
+	if _, err = s.Write([]byte(out)); err != nil {
+		t.Fatal(err)
+	}
+	want := s.Terminal().Text()
+	_ = s.Close()
+	for _, v := range []CastVersion{CastV2, CastV3} {
+		data := writeCast(t, s.Timeline(), v)
+		if !bytes.Contains(data, []byte(`"no_grapheme_clusters":true`)) {
+			t.Errorf("v%d: header %s does not say so", v, bytes.SplitN(data, []byte("\n"), 2)[0])
+		}
+		back := readCast(t, data)
+		r, rerr := newReplay(t.Context(), replayRuntime, back.header, 0, 0, Limits{})
+		if rerr != nil {
+			t.Fatal(rerr)
+		}
+		if _, err = r.term.Write([]byte(out)); err != nil {
+			t.Fatal(err)
+		}
+		if got := r.term.Text(); got != want || r.term.Cursor().X != 2 {
+			t.Errorf("v%d: replay = %q, want %q", v, got, want)
+		}
+		r.close()
+	}
+}

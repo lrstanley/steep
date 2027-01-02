@@ -23,8 +23,13 @@ func (t *Terminal) modeLocked(mode Mode) (bool, error) {
 // modeKnownLocked queries TerminalDataMode. The key is a
 // GhosttyTerminalModeConfig whose first u16 is packMode. INVALID_VALUE
 // and NO_VALUE mean the mode number is not recognized, which is ok
-// false rather than an error. The value byte is 0 or 1.
+// false rather than an error. The value byte is 0 or 1. The emulator still
+// knows mode 2027 in a terminal opened with [WithGraphemeClusters] off, so this
+// hides it.
 func (t *Terminal) modeKnownLocked(mode Mode) (on, ok bool, err error) {
+	if t.noClusters && mode == (Mode{Number: 2027}) {
+		return false, false, nil
+	}
 	n := wasmvt.SizeTerminalModeConfig
 	t.mod.Zero(t.scratch, n)
 	t.mod.SetU16(t.scratch, 0, packMode(mode))

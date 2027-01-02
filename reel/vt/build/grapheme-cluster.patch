@@ -1,0 +1,86 @@
+diff --git a/include/ghostty/vt/terminal.h b/include/ghostty/vt/terminal.h
+index 6a27446..749f036 100644
+--- a/include/ghostty/vt/terminal.h
++++ b/include/ghostty/vt/terminal.h
+@@ -2651,6 +2651,17 @@ typedef enum GHOSTTY_ENUM_TYPED {
+    * Input type: GhosttyTerminalResizeWindowFn
+    */
+   GHOSTTY_TERMINAL_OPT_RESIZE_WINDOW = 48,
++
++  /**
++   * Whether the terminal has grapheme clustering (mode 2027). The default is
++   * true. When false, the running program can't turn the mode on, and asking
++   * for it (DECRQM) reports it as not recognized, as in a terminal that
++   * doesn't implement it. Set it before writing anything to the terminal: it
++   * doesn't turn the mode off. A reset (RIS or DECSTR) keeps it.
++   *
++   * Input type: bool*
++   */
++  GHOSTTY_TERMINAL_OPT_GRAPHEME_CLUSTER = 49,
+   GHOSTTY_TERMINAL_OPT_MAX_VALUE = GHOSTTY_ENUM_MAX_VALUE,
+ } GhosttyTerminalOption;
+ 
+diff --git a/src/terminal/c/terminal.zig b/src/terminal/c/terminal.zig
+index 32af982..7036f30 100644
+--- a/src/terminal/c/terminal.zig
++++ b/src/terminal/c/terminal.zig
+@@ -1504,6 +1504,7 @@ pub const Option = enum(c_int) {
+     xt_checksum_extension = 46,
+     program_status = 47,
+     resize_window = 48,
++    grapheme_cluster = 49,
+ 
+     _,
+ 
+@@ -1541,6 +1542,7 @@ pub const Option = enum(c_int) {
+             .title_report,
+             .xt_checksum_report,
+             .resize_pull_scrollback,
++            .grapheme_cluster,
+             => ?*const bool,
+             .kitty_image_medium_temp_file => ?*const lib.String,
+             .apc_max_bytes,
+@@ -1790,6 +1792,8 @@ fn setTyped(
+             if (value) |ptr| ptr.* else kitty_clipboard.max_write_size,
+         .resize_pull_scrollback => wrapper.terminal.flags.resize_pull_scrollback =
+             if (value) |ptr| ptr.* else true,
++        .grapheme_cluster => wrapper.stream.handler.grapheme_cluster =
++            if (value) |ptr| ptr.* else true,
+         .xt_checksum_extension => {
+             const bits = if (value) |ptr| ptr.* else 0;
+             const flags = std.math.cast(u5, bits) orelse return .invalid_value;
+diff --git a/src/terminal/stream_terminal.zig b/src/terminal/stream_terminal.zig
+index 9037df1..a808665 100644
+--- a/src/terminal/stream_terminal.zig
++++ b/src/terminal/stream_terminal.zig
+@@ -108,6 +108,10 @@ pub const Handler = struct {
+     /// with EFBIG.
+     kitty_clipboard_write_max_bytes: usize = kitty_clipboard.max_write_size,
+ 
++    /// Whether the terminal has grapheme clustering (mode 2027). When false,
++    /// setting the mode does nothing and it's reported as not recognized.
++    grapheme_cluster: bool = true,
++
+     /// Called for escape sequences this library does not implement, so you
+     /// can implement them yourself. See `UnknownSequence` for the kinds of
+     /// sequences that are reported.
+@@ -2033,6 +2037,10 @@ pub const Handler = struct {
+             report.state = .not_recognized;
+         }
+ 
++        if (mode == .grapheme_cluster and !self.grapheme_cluster) {
++            report.state = .not_recognized;
++        }
++
+         self.sendModeReport(report);
+     }
+ 
+@@ -2103,6 +2111,8 @@ pub const Handler = struct {
+     }
+ 
+     fn setMode(self: *Handler, mode: modes.Mode, enabled: bool) !void {
++        if (mode == .grapheme_cluster and !self.grapheme_cluster) return;
++
+         // Synchronized output is reported as a render hold. We only report
+         // real changes. Reporting a set during a hold would be harmful
+         // because the screen is half-drawn at that point and the callback

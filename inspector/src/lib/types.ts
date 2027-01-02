@@ -10,6 +10,7 @@ export interface CastHeader {
   cell_height?: number
   kitty_storage?: number
   cursor_blink?: boolean
+  no_grapheme_clusters?: boolean
   fg?: string
   bg?: string
   cursor?: string

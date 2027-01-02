@@ -92,6 +92,7 @@ func newReplay(ctx context.Context, rt *vt.Runtime, h Header, start int, from ti
 		vt.WithCellSize(h.CellWidth, h.CellHeight),
 		kittyStorage(h.KittyStorage),
 		vt.WithCursorBlink(h.CursorBlink),
+		vt.WithGraphemeClusters(!h.NoGraphemeClusters),
 	}, opts...)...)
 	if err != nil {
 		return nil, err
