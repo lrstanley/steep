@@ -373,6 +373,8 @@ type assertNote struct {
 	Condition string       `json:"condition,omitzero"`
 	Expected  *dims        `json:"expected,omitzero"`
 	Actual    *dims        `json:"actual,omitzero"`
+	MaxBytes  *int         `json:"max_bytes,omitzero"`
+	Bytes     *int         `json:"bytes,omitzero"`
 	Matches   []reel.Match `json:"matches,omitzero"`
 	Truncated bool         `json:"truncated,omitzero"`
 }

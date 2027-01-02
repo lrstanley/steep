@@ -25,7 +25,7 @@ var harnessHookExcluded = func() map[string]bool {
 		"Scrollback", "ScrollbackCount", "ScrollbackOffset",
 		"mergedOpts", "waitStarted", "snapshotOpts", "textSnapshotOpts",
 		"placeMarks",
-		"check", "waitFinished", "waitScreen", "assertScreen",
+		"check", "waitFinished", "waitScreen", "assertScreen", "assertMaxBytes", "outputOf",
 		"stopProgram", "ready", "noteReady", "requireProgram", "ExitStatus",
 		"LeftClick", "MiddleClick", "RightClick", "LeftDrag",
 		"KeyUp", "KeyDown", "KeyLeft", "KeyRight", "KeyEsc", "KeyDelete",

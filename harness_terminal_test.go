@@ -925,3 +925,54 @@ func TestHarness_TerminalKey_mapsNamedKeys(t *testing.T) {
 		})
 	}
 }
+
+// repaintModel shows its last key at the end of a screen of text, and draws
+// all of it again for "r".
+type repaintModel struct{ key string }
+
+func (repaintModel) Init() tea.Cmd { return nil }
+
+func (m repaintModel) Update(msg uv.Event) (tea.Model, tea.Cmd) {
+	if k, ok := msg.(tea.KeyPressMsg); ok {
+		m.key = k.String()
+		if m.key == "r" {
+			return m, tea.ClearScreen
+		}
+	}
+	return m, nil
+}
+
+func (m repaintModel) View() tea.View {
+	return tea.NewView(strings.Repeat("all of this stays the same\n", 8) + "key=" + m.key)
+}
+
+func TestAssertMaxBytes(t *testing.T) {
+	t.Parallel()
+	ftb := &fakeTB{TB: t}
+	h := NewHarness(ftb, repaintModel{}, WithWindowSize(30, 10), WithIgnoreEnv(true))
+	press := func(key string) func() {
+		return func() { h.Key(key).Wait("key=" + key).WaitSettle() }
+	}
+	h.WaitSettle().
+		AssertMaxBytes(0, func() {}).
+		AssertMaxBytes(60, press("a")).
+		RequireMaxBytes(60, press("b"))
+	if errs := ftb.errors(); len(errs) != 0 {
+		t.Fatalf("one letter changed: %q", errs)
+	}
+
+	h.AssertMaxBytes(60, press("r"))
+	errs := ftb.errors()
+	if len(errs) != 1 || !strings.Contains(errs[0], "at most 60 bytes, got ") || !strings.Contains(errs[0], "all of this stays the same") {
+		t.Fatalf("all of it drawn again: %q", errs)
+	}
+	stopped := true
+	runFailing(func() {
+		h.RequireMaxBytes(0, press("c"))
+		stopped = false
+	})
+	if !stopped || len(ftb.errors()) != 2 {
+		t.Errorf("RequireMaxBytes: stopped = %v, errors %q", stopped, ftb.errors())
+	}
+	findNote(t, notes(t, h.Timeline()), kindAssert, map[string]any{"assert": "bytes", "pass": false, "required": false})
+}

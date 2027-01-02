@@ -7,6 +7,7 @@ package steep
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -296,4 +297,69 @@ func (h *Harness) RequireDimensions(width, height int, opts ...Option) *Harness 
 	defer h.hook(HookAssert, AssertMeta{Kind: AssertKindDimensions, Required: true})()
 	RequireDimensions(h.tb, h.View, width, height, h.mergedOpts(opts...)...)
 	return h
+}
+
+// AssertMaxBytes calls act, and reports an error if the program wrote more
+// than n bytes to the terminal while it ran. It catches a program that draws
+// far more than what changed, which the screen doesn't show, but which is slow
+// over SSH and can flicker.
+//
+// act does something and waits for what comes of it. What the program writes
+// once act returns isn't counted, and what it was still writing before is, so
+// wait for it to settle on both sides:
+//
+//	h.WaitSettle().AssertMaxBytes(200, func() {
+//		h.Key("down").Wait("> two").WaitSettle()
+//	})
+//
+// The bytes are those that reach the terminal, with the escape sequences, and
+// the few that [Harness.ClearScrollback] sends it for the test. How many a
+// change takes depends on the version of Bubble Tea, so leave n some room.
+func (h *Harness) AssertMaxBytes(n int, act func(), opts ...Option) *Harness {
+	h.tb.Helper()
+	out := h.outputOf(act)
+	defer h.hook(HookAssert, AssertMeta{Kind: AssertKindBytes})()
+	h.assertMaxBytes(n, out, false, opts)
+	return h
+}
+
+// RequireMaxBytes is [Harness.AssertMaxBytes], failing the test immediately if
+// the program wrote more.
+func (h *Harness) RequireMaxBytes(n int, act func(), opts ...Option) *Harness {
+	h.tb.Helper()
+	out := h.outputOf(act)
+	defer h.hook(HookAssert, AssertMeta{Kind: AssertKindBytes, Required: true})()
+	h.assertMaxBytes(n, out, true, opts)
+	return h
+}
+
+// outputOf calls act, and returns what the program wrote while it ran.
+func (h *Harness) outputOf(act func()) []byte {
+	h.tb.Helper()
+	timeline := h.session.Timeline()
+	start := timeline.Len()
+	act()
+	var out []byte
+	for ev := range timeline.EventsFrom(start) {
+		if o, ok := ev.(reel.Output); ok {
+			out = append(out, o.Data...)
+		}
+	}
+	return out
+}
+
+// maxBytesShown is how much output a failed [Harness.AssertMaxBytes] shows.
+const maxBytesShown = 2048
+
+func (h *Harness) assertMaxBytes(n int, out []byte, required bool, opts []Option) {
+	h.tb.Helper()
+	got, more := len(out), ""
+	if got > maxBytesShown {
+		out, more = out[:maxBytesShown], fmt.Sprintf("\n(and %d more bytes)", got-maxBytesShown)
+	}
+	finishAssert(h.tb, collectOptions(h.tb, h.mergedOpts(opts...)...), assertNote{
+		Kind: AssertKindBytes, Required: required,
+		Pass:     got <= n,
+		MaxBytes: &n, Bytes: &got,
+	}, "expected the program to write at most %d bytes, got %d:\n%q%s", n, got, out, more)
 }

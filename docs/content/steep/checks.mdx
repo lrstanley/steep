@@ -68,14 +68,28 @@ Each of these has an `Assert` and a `Require` form. On a harness, they return th
 | `AssertFor(cond)` | A [condition](/steep/checks#conditions) holds |
 | `AssertWidth(n)`, `AssertHeight(n)`, `AssertDimensions(w, h)` | The output has that size |
 | `AssertSnapshot()`, `AssertJSON()` | The screen matches a [snapshot](/steep/snapshots) |
+| `AssertMaxBytes(n, act)` | The program writes [at most `n` bytes](/steep/checks#needless-redraws) while `act` runs |
 
-The `Require` forms are `Require`, `RequireNot`, `RequireFor`, `RequireWidth`, `RequireHeight`, `RequireDimensions`, `RequireSnapshot`, and `RequireJSON`.
+The `Require` forms are `Require`, `RequireNot`, `RequireFor`, `RequireWidth`, `RequireHeight`, `RequireDimensions`, `RequireSnapshot`, `RequireJSON`, and `RequireMaxBytes`.
 
 The `Wait` family blocks on the same kinds of thing: `Wait(content)`, `WaitNot(content)`, `WaitFor(cond)`, `WaitSettle()`, and `WaitFinished()`.
 
+## Needless redraws
+
+A program that draws its whole screen again for a small change looks right, so no check of the screen catches it. It's slow over SSH, though, and can flicker. `AssertMaxBytes` limits how much the program writes to the terminal while a function runs:
+
+```go
+h.Wait("Sencha").WaitSettle()
+h.AssertMaxBytes(200, func() {
+	h.Key("down").Wait("> Matcha").WaitSettle()
+})
+```
+
+It counts what arrives between the start and end of the function, so settle before it and at its end. The failure shows what was written, escape sequences included. How many bytes a change takes depends on your version of Bubble Tea, so run the test once with a limit of 0 to see the number, then leave some room.
+
 ## Checks without a harness
 
-The package also has functions of the same names, which check anything with a `func() string`, so you can use them on a model's output without running a program. `Assert` returns whether it passed:
+Except for `AssertMaxBytes`, the package also has functions of the same names, which check anything with a `func() string`, so you can use them on a model's output without running a program. `Assert` returns whether it passed:
 
 ```go
 func TestView(t *testing.T) {

@@ -145,6 +145,7 @@ func TestAnnotations(t *testing.T) {
 		RequireNot("missing").
 		AssertFor(reel.Matches(regexp.MustCompile(`text=\w+`))).
 		AssertDimensions(20, 4).
+		AssertMaxBytes(0, func() {}).
 		SendProgram(setTextMsg("x")).Wait("text=x").
 		SetClipboard("clip").SetScrollbackSize(10).ClearScrollback().
 		Sleep(time.Millisecond).
@@ -160,7 +161,7 @@ func TestAnnotations(t *testing.T) {
 		kindWaitStart, kindWaitEnd,
 		kindAssert,
 		kindFailure, kindAssert,
-		kindAssert, kindAssert, kindAssert,
+		kindAssert, kindAssert, kindAssert, kindAssert,
 		kindProgram, kindWaitStart, kindWaitEnd,
 		kindTerminal,
 		kindWaitStart, kindWaitEnd,
@@ -576,6 +577,7 @@ func TestAnnotationSchema(t *testing.T) {
 		"wait text without text":    {kindWaitStart, waitNote{ID: 1, Kind: WaitKindText}},
 		"wait condition unnamed":    {kindWaitStart, waitNote{ID: 1, Kind: WaitKindCondition}},
 		"assert condition unnamed":  {kindAssert, assertNote{Kind: AssertKindCondition, Pass: true}},
+		"assert bytes no max":       {kindAssert, assertNote{Kind: AssertKindBytes, Bytes: &one}},
 		"assert dims no actual":     {kindAssert, assertNote{Kind: AssertKindHeight, Expected: &dims{Height: &one}}},
 		"failure without message":   {kindFailure, map[string]any{"text": "x"}},
 		"exit killed false":         {kindExit, map[string]any{"killed": false}},

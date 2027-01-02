@@ -124,6 +124,9 @@ const (
 	// AssertKindDimensions asserts the width and height of the screen's
 	// text ([Harness.AssertDimensions] and [Harness.RequireDimensions]).
 	AssertKindDimensions AssertKind = "dimensions"
+	// AssertKindBytes asserts how much the program writes
+	// ([Harness.AssertMaxBytes] and [Harness.RequireMaxBytes]).
+	AssertKindBytes AssertKind = "bytes"
 )
 
 // AssertMeta is the metadata of [HookAssert] events.

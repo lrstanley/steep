@@ -734,8 +734,8 @@
       "properties": {
         "kind": {"const": "steep.assert"},
         "assert": {
-          "description": "What was asserted: \"contains\" every one of some text is on the screen, \"not_contains\" none of it is, \"condition\" another condition holds for it, such as a regular expression matching it, and \"width\", \"height\", and \"dimensions\" the size of the screen's text.",
-          "type": "string", "examples": ["contains", "not_contains", "condition", "width", "height", "dimensions"]
+          "description": "What was asserted: \"contains\" every one of some text is on the screen, \"not_contains\" none of it is, \"condition\" another condition holds for it, such as a regular expression matching it, and \"width\", \"height\", and \"dimensions\" the size of the screen's text. \"bytes\" is that the program wrote at most so many bytes during a part of the test, whatever is on the screen.",
+          "type": "string", "examples": ["contains", "not_contains", "condition", "width", "height", "dimensions", "bytes"]
         },
         "required": {"description": "Whether a failure stops the test, as steep's Require methods do, rather than letting it go on, as its Assert methods do.", "type": "boolean"},
         "pass": {"description": "Whether the assertion held.", "type": "boolean"},
@@ -743,6 +743,8 @@
         "condition": {"description": "For \"condition\": the condition, as it describes itself, such as \"matches \\\"v[0-9]+\\\"\".", "type": "string"},
         "expected": {"description": "For \"width\", \"height\", and \"dimensions\": the size asserted.", "$ref": "#/$defs/steep.dims"},
         "actual": {"description": "For \"width\", \"height\", and \"dimensions\": the size of the screen's text, both width and height.", "$ref": "#/$defs/steep.dims"},
+        "max_bytes": {"description": "For \"bytes\": the most bytes the program may write.", "type": "integer", "minimum": 0},
+        "bytes": {"description": "For \"bytes\": how many it wrote.", "type": "integer", "minimum": 0},
         "matches": {
           "description": "For a passing \"contains\": every place each of the text appears on the screen. For a passing \"condition\": what the condition found, such as every place a regular expression matched. In reading order, at most 64. Left out otherwise.",
           "type": "array",
@@ -753,7 +755,8 @@
       "allOf": [
         {"if": {"properties": {"assert": {"enum": ["contains", "not_contains"]}}, "required": ["assert"]}, "then": {"required": ["text"]}},
         {"if": {"properties": {"assert": {"const": "condition"}}, "required": ["assert"]}, "then": {"required": ["condition"]}},
-        {"if": {"properties": {"assert": {"enum": ["width", "height", "dimensions"]}}, "required": ["assert"]}, "then": {"required": ["expected", "actual"]}}
+        {"if": {"properties": {"assert": {"enum": ["width", "height", "dimensions"]}}, "required": ["assert"]}, "then": {"required": ["expected", "actual"]}},
+        {"if": {"properties": {"assert": {"const": "bytes"}}, "required": ["assert"]}, "then": {"required": ["max_bytes", "bytes"]}}
       ]
     },
     "steep.snapshot": {
