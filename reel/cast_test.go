@@ -831,3 +831,59 @@ func TestCastNoGraphemeClusters(t *testing.T) {
 		r.close()
 	}
 }
+
+// TestCastScrollbackBytes checks that a session's history memory limit reaches
+// the .cast header and the terminal a replay of it opens, so the replay keeps
+// as many lines, and that a cut keeps it.
+func TestCastScrollbackBytes(t *testing.T) {
+	t.Parallel()
+	s, err := Open(t.Context(), 80, 4, WithScrollback(5000), WithScrollbackBytes(16<<20))
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := []byte(strings.Repeat("row\r\n", 5000))
+	if _, err = s.Write(out); err != nil {
+		t.Fatal(err)
+	}
+	want := s.State().ScrollbackLen
+	if want < 4000 {
+		t.Errorf("the session kept %d lines, want about 5000", want)
+	}
+	s.Mark("here")
+	_ = s.Close()
+	cut, err := s.Timeline().Between("here", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, tl := range map[string]*Timeline{"whole": s.Timeline(), "cut": cut} {
+		for _, v := range []CastVersion{CastV2, CastV3} {
+			data := writeCast(t, tl, v)
+			if !bytes.Contains(data, []byte(`"scrollback_bytes":16777216`)) {
+				t.Errorf("%s v%d: header %s does not say so", name, v, bytes.SplitN(data, []byte("\n"), 2)[0])
+			}
+			r, rerr := newReplay(t.Context(), replayRuntime, readCast(t, data).header, 0, 0, Limits{})
+			if rerr != nil {
+				t.Fatal(rerr)
+			}
+			if _, err = r.term.Write(out); err != nil {
+				t.Fatal(err)
+			}
+			if got := r.term.ScrollbackLen(); got != want {
+				t.Errorf("%s v%d: replay kept %d lines, want %d", name, v, got, want)
+			}
+			r.close()
+		}
+	}
+
+	// The default is not written, whatever sets it.
+	for _, n := range []int{0, -1} {
+		tl := openTest(t, 4, 1, WithScrollbackBytes(n)).Timeline()
+		if data := writeCast(t, tl, CastV3); bytes.Contains(data, []byte("scrollback_bytes")) {
+			t.Errorf("WithScrollbackBytes(%d) writes the field: %s", n, data)
+		}
+	}
+	cast := `{"version":3,"term":{"cols":4,"rows":2},"scrollback_bytes":-1}` + "\n"
+	if _, err = ReadTimeline(strings.NewReader(cast)); err == nil {
+		t.Error("a negative header scrollback_bytes read without an error")
+	}
+}

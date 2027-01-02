@@ -137,6 +137,10 @@ type Header struct {
 	// keeps none. A session's is [vt.DefaultScrollback] unless opened
 	// [WithScrollback], as is that of a file that does not say.
 	Scrollback int
+	// ScrollbackBytes is how much memory that history may take (see
+	// [vt.WithScrollbackBytes]), so a replay keeps the same lines. Zero is
+	// vt's default. A session's is set [WithScrollbackBytes].
+	ScrollbackBytes int
 	// CellWidth and CellHeight are the terminal's pixel size of one cell
 	// (see [vt.WithCellSize]), which sizes Kitty graphics in cells, so a
 	// replay places images over the cells they were recorded on. Zero is

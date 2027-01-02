@@ -77,10 +77,9 @@ type termState struct {
 	// scrollbackLines is the history cap applied with
 	// TerminalOptionScrollbackMaxLines. Zero disables history.
 	scrollbackLines int
-	// scrollbackOff is true after a zero cap sets the byte limit to
-	// zero. libghostty keeps that screen in no-scrollback mode until
-	// the byte limit is cleared, even if a line cap is set later.
-	scrollbackOff bool
+	// scrollbackBytes is the history memory limit applied with
+	// TerminalOptionScrollbackMaxBytes. Zero disables history.
+	scrollbackBytes int
 	// checksumReport is the host DECRQCRA reply switch. A new checkout
 	// starts off. Reset keeps the current value.
 	checksumReport bool
@@ -244,9 +243,10 @@ func (t *Terminal) Snapshot() (*Snapshot, error) {
 // Restore puts the terminal back as s captured it, from this terminal or
 // another of the same [Runtime], replacing everything it shows. It keeps
 // what was set when it was opened, such as [WithClock] and
-// [WithUnknownSequence], and the replies not yet read. [WithCursorBlink] and
-// [WithGraphemeClusters] are as in s instead. Live [Search] values are closed.
-// A restore counts as a write for [Terminal.OutputSeq].
+// [WithUnknownSequence], and the replies not yet read. [WithCursorBlink],
+// [WithGraphemeClusters], and the scrollback limits are as in s instead. Live
+// [Search] values are closed. A restore counts as a write for
+// [Terminal.OutputSeq].
 func (t *Terminal) Restore(s *Snapshot) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()

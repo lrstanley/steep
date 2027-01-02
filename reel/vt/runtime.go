@@ -55,15 +55,17 @@ type Option func(*openConfig)
 
 type openConfig struct {
 	scrollback int
-	clock      func() time.Duration
-	cellW      int
-	cellH      int
-	kitty      uint64
-	unknown    func(UnknownSequence)
-	controls   func(ControlString)
-	snapshots  bool
-	blink      bool
-	noClusters bool
+	// scrollbackBytes is [WithScrollbackBytes]'s limit.
+	scrollbackBytes int
+	clock           func() time.Duration
+	cellW           int
+	cellH           int
+	kitty           uint64
+	unknown         func(UnknownSequence)
+	controls        func(ControlString)
+	snapshots       bool
+	blink           bool
+	noClusters      bool
 }
 
 // UnknownSequenceMaxBytes is how much of each sequence
@@ -130,7 +132,11 @@ func WithClock(now func() time.Duration) Option {
 }
 
 // WithScrollbackLines sets the retained history cap for this terminal, at
-// most [MaxScrollback]. Negative n leaves the default in place.
+// most [MaxScrollback]. Negative n leaves the default in place. History ends
+// at this cap or at [WithScrollbackBytes], whichever comes first. The
+// default of the latter holds about 1000 lines at most, so raise both to keep
+// more. Lines are dropped a page at a time, so a full history can be some
+// hundred lines short of the cap.
 func WithScrollbackLines(n int) Option {
 	return func(cfg *openConfig) {
 		if n >= 0 {
@@ -139,15 +145,29 @@ func WithScrollbackLines(n int) Option {
 	}
 }
 
+// WithScrollbackBytes sets how much memory history may take, at most
+// [MaxScrollbackBytes]. The default is [DefaultScrollbackBytes]. Zero disables
+// history, and a negative n leaves the default in place.
+//
+// A line takes about 8 bytes a column, and more with many styles, links, or
+// emoji, so 10,000 lines of 80 columns need some 8 MiB. Memory is taken only
+// as history grows, in whole pages of about 400 KB, so history stays within
+// about a page of the limit. The terminal's Wasm memory never shrinks, so one
+// whose memory grew past 32 MiB is not returned to its pool when closed.
+func WithScrollbackBytes(n int) Option {
+	return func(cfg *openConfig) { cfg.scrollbackBytes = scrollbackBytes(n) }
+}
+
 // Open borrows a terminal of cols by rows from this pool. It blocks until
 // the pool has room or ctx is canceled. The instance is reset when it is
-// closed. Scrollback defaults to 1000 lines unless [WithScrollbackLines]
-// sets another non-negative cap.
+// closed. Scrollback defaults to [DefaultScrollback] lines in
+// [DefaultScrollbackBytes] of memory, see [WithScrollbackLines] and
+// [WithScrollbackBytes].
 func (r *Runtime) Open(ctx context.Context, cols, rows int, opts ...Option) (*Terminal, error) {
 	if cols <= 0 || rows <= 0 {
 		return nil, fmt.Errorf("vt: size %dx%d", cols, rows)
 	}
-	cfg := openConfig{scrollback: DefaultScrollback, kitty: DefaultKittyStorage}
+	cfg := openConfig{scrollback: DefaultScrollback, scrollbackBytes: DefaultScrollbackBytes, kitty: DefaultKittyStorage}
 	for _, opt := range opts {
 		if opt != nil {
 			opt(&cfg)
@@ -159,9 +179,9 @@ func (r *Runtime) Open(ctx context.Context, cols, rows int, opts ...Option) (*Te
 	term := r.take()
 	var err error
 	if term == nil {
-		term, err = newTerminal(r, cols, rows, cfg.scrollback)
+		term, err = newTerminal(r, cols, rows, cfg.scrollback, cfg.scrollbackBytes)
 	} else {
-		err = term.checkout(cols, rows, cfg.scrollback)
+		err = term.checkout(cols, rows, cfg.scrollback, cfg.scrollbackBytes)
 	}
 	if err != nil {
 		r.release()
@@ -290,9 +310,9 @@ func (r *Runtime) put(term *Terminal, reuse bool) {
 	r.release()
 }
 
-func newTerminal(rt *Runtime, cols, rows, scrollback int) (*Terminal, error) {
+func newTerminal(rt *Runtime, cols, rows, lines, size int) (*Terminal, error) {
 	term := &Terminal{rt: rt, mod: wasmvt.New()}
-	if err := term.prepare(cols, rows, scrollback); err != nil {
+	if err := term.prepare(cols, rows, lines, size); err != nil {
 		return nil, err
 	}
 	return term, nil

@@ -82,7 +82,7 @@ p := reel.Profile{
 
 Some sizes are fixed caps, since nothing needs more:
 
-- The terminal keeps at most 100,000 lines of scrollback (`vt.MaxScrollback`) and 64 MiB of Kitty images (`vt.MaxKittyStorage`). A larger setting is lowered to the cap.
+- The terminal keeps at most 100,000 lines of scrollback (`vt.MaxScrollback`) in 256 MiB of memory (`vt.MaxScrollbackBytes`), and 64 MiB of Kitty images (`vt.MaxKittyStorage`). A larger setting is lowered to the cap.
 - Render options take pixel lengths, such as padding, up to 4096 (`render.MaxPx`), and a scale up to 32 (`render.MaxScale`).
 - Effects take pixel sizes, such as a pointer's, up to 1024 (`effects.MaxSizePX`).
 - A duration read from an annotation is at most a day, and plays only as long as `Playback` allows.

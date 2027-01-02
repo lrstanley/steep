@@ -78,7 +78,7 @@ func (t *Timeline) WriteTo(w io.Writer) (int64, error) {
 // and cursor color, are written only when [Header.Theme] has Fg and Bg set.
 // [Header.SkipPristine] and [Header.Scrollback] are written as reel's own
 // "skip_pristine" and "scrollback" fields, the latter unless it is
-// [vt.DefaultScrollback].
+// [vt.DefaultScrollback], and a [Header.ScrollbackBytes] as "scrollback_bytes".
 //
 // Events use asciicast's codes: output "o", input "i", resize "r"
 // ("COLSxROWS"), marker "m", and exit "x" (standard in v3, reel's own in v2).
@@ -188,6 +188,7 @@ func castHeaderOf(h Header, start time.Time, v CastVersion) asciicast.Header {
 	if h.CellWidth > 0 && h.CellHeight > 0 {
 		ch.CellWidth, ch.CellHeight = h.CellWidth, h.CellHeight
 	}
+	ch.ScrollbackBytes = h.ScrollbackBytes
 	ch.KittyStorage, ch.CursorBlink = h.KittyStorage, h.CursorBlink
 	ch.NoGraphemeClusters = h.NoGraphemeClusters
 	if h.Theme.Fg != nil && h.Theme.Bg != nil {
@@ -318,7 +319,7 @@ func ReadTimeline(r io.Reader) (*Timeline, error) {
 	ch := cr.Header
 	h := Header{
 		Cols: ch.Cols, Rows: ch.Rows, Title: ch.Title,
-		SkipPristine: ch.SkipPristine, Scrollback: vt.DefaultScrollback,
+		SkipPristine: ch.SkipPristine, Scrollback: vt.DefaultScrollback, ScrollbackBytes: ch.ScrollbackBytes,
 		CellWidth: ch.CellWidth, CellHeight: ch.CellHeight, KittyStorage: ch.KittyStorage,
 		CursorBlink: ch.CursorBlink, NoGraphemeClusters: ch.NoGraphemeClusters,
 	}

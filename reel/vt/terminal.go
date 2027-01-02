@@ -26,6 +26,18 @@ const DefaultScrollback = 1000
 // terminal's memory with history.
 const MaxScrollback = 100_000
 
+// DefaultScrollbackBytes is how much memory the history of a terminal may
+// take unless [WithScrollbackBytes] says otherwise. libghostty-vt keeps
+// history in whole pages of about 400 KB, so this is one page: roughly 500 to
+// 1000 lines of 80 columns, even if [WithScrollbackLines] allows more.
+const DefaultScrollbackBytes = 10_000
+
+// MaxScrollbackBytes is the most memory the history of a terminal may take. A
+// larger limit is lowered to it, so a recording from someone else cannot fill
+// the terminal's memory with history. It holds [MaxScrollback] lines of about
+// 300 columns.
+const MaxScrollbackBytes = 256 << 20
+
 const (
 	defaultCellWidth  = 10
 	defaultCellHeight = 20
@@ -260,7 +272,7 @@ func (t *Terminal) Close() error {
 	return err
 }
 
-// Reset performs a full terminal reset and restores the scrollback cap.
+// Reset performs a full terminal reset and restores the scrollback limits.
 func (t *Terminal) Reset() error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -749,7 +761,8 @@ func (t *Terminal) scroll(next func(cur int) int) error {
 
 // SetScrollbackMaxLines sets the retained history cap, at most
 // [MaxScrollback]. Zero disables it. A later positive cap enables history
-// again. Reset keeps the cap.
+// again. Reset keeps the cap. History also ends at the memory limit, see
+// [Terminal.SetScrollbackMaxBytes].
 func (t *Terminal) SetScrollbackMaxLines(n int) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -760,20 +773,40 @@ func (t *Terminal) SetScrollbackMaxLines(n int) error {
 	return t.applyScrollbackLocked()
 }
 
-// applyScrollbackLocked installs scrollbackLines. A zero cap sets the
-// byte limit to zero, which is libghostty's no-scrollback switch. A
-// positive cap clears that switch before applying the line limit.
+// SetScrollbackMaxBytes sets how much memory history may take, as
+// [WithScrollbackBytes] does. Lowering it drops the oldest lines at once. Zero
+// disables history, and a negative n restores [DefaultScrollbackBytes]. Reset
+// keeps the limit.
+func (t *Terminal) SetScrollbackMaxBytes(n int) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.idle {
+		return errClosed
+	}
+	t.scrollbackBytes = scrollbackBytes(n)
+	return t.applyScrollbackLocked()
+}
+
+// scrollbackBytes is the history memory limit n asks for.
+func scrollbackBytes(n int) int {
+	if n < 0 {
+		return DefaultScrollbackBytes
+	}
+	return min(n, MaxScrollbackBytes)
+}
+
+// applyScrollbackLocked installs scrollbackLines and scrollbackBytes.
+// libghostty-vt has history off while the byte limit is zero, so a zero line
+// cap sets that.
 func (t *Terminal) applyScrollbackLocked() error {
 	t.prompts.moved = true
+	size := t.scrollbackBytes
 	if t.scrollbackLines == 0 {
-		t.scrollbackOff = true
-		return t.mod.SetU32Option(t.term, wasmvt.TerminalOptionScrollbackMaxBytes, 0)
+		size = 0
 	}
-	if t.scrollbackOff {
-		if err := t.mod.SetOption(t.term, wasmvt.TerminalOptionScrollbackMaxBytes, 0); err != nil {
-			return err
-		}
-		t.scrollbackOff = false
+	err := t.mod.SetU32Option(t.term, wasmvt.TerminalOptionScrollbackMaxBytes, wasmvt.Uint32(size))
+	if err != nil || size == 0 {
+		return err
 	}
 	return t.mod.SetU32Option(t.term, wasmvt.TerminalOptionScrollbackMaxLines, wasmvt.Uint32(t.scrollbackLines))
 }
@@ -795,12 +828,12 @@ func (t *Terminal) ClearScrollback() error {
 // and XTVERSION reply bytes stay allocated for the life of the module.
 // Callbacks are installed once. Scrollback is applied after the handles
 // exist.
-func (t *Terminal) prepare(cols, rows, scrollback int) error {
+func (t *Terminal) prepare(cols, rows, lines, size int) error {
 	var err error
 	t.replies = newReplyBuf()
 	t.cellW = defaultCellWidth
 	t.cellH = defaultCellHeight
-	t.scrollbackLines = scrollback
+	t.scrollbackLines, t.scrollbackBytes = lines, size
 	t.kitty = kittyState{limit: DefaultKittyStorage, def: DefaultKittyStorage}
 	if t.feed, err = t.mod.Alloc(feedSize); err != nil {
 		return err
@@ -946,13 +979,13 @@ func (t *Terminal) clearPooledLocked() {
 	_ = t.writeLocked([]byte("\x1b]110\x07\x1b]111\x07\x1b]112\x07"))
 }
 
-func (t *Terminal) checkout(cols, rows, scrollback int) error {
+func (t *Terminal) checkout(cols, rows, lines, size int) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.idle = false
 	t.outputSeq = 0
 	t.replies = newReplyBuf()
-	t.scrollbackLines = scrollback
+	t.scrollbackLines, t.scrollbackBytes = lines, size
 	t.resetStateLocked()
 	t.clearPooledLocked()
 	if err := t.resizeLocked(cols, rows); err != nil {

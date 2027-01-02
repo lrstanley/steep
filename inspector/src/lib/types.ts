@@ -6,6 +6,7 @@ export interface CastHeader {
   title?: string
   skip_pristine?: boolean
   scrollback: number
+  scrollback_bytes?: number
   cell_width?: number
   cell_height?: number
   kitty_storage?: number

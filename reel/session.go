@@ -91,13 +91,15 @@ type SessionOption func(*sessionConfig)
 type sessionConfig struct {
 	runtime *vt.Runtime
 	// scrollback is [Header.Scrollback].
-	scrollback    int
-	title         string
-	skipPristine  bool
-	scrollOnInput bool
-	noQueries     bool
-	noONLCR       bool
-	typingDelay   time.Duration
+	scrollback int
+	// scrollbackBytes is [Header.ScrollbackBytes].
+	scrollbackBytes int
+	title           string
+	skipPristine    bool
+	scrollOnInput   bool
+	noQueries       bool
+	noONLCR         bool
+	typingDelay     time.Duration
 	// cellW and cellH are [Header.CellWidth] and [Header.CellHeight].
 	cellW, cellH int
 	// kittyStorage is [Header.KittyStorage].
@@ -174,7 +176,8 @@ func WithLimits(l Limits) SessionOption {
 
 // WithScrollback sets how many lines of history the terminal keeps, at most
 // [vt.MaxScrollback]. Zero keeps none. A negative count keeps the default of
-// 1000. It is recorded in the
+// 1000. History also ends at [WithScrollbackBytes], whose default holds about
+// 1000 lines at most, so raise both to keep more. It is recorded in the
 // timeline's [Header]; [Session.SetScrollbackSize] changes it later.
 func WithScrollback(lines int) SessionOption {
 	return func(cfg *sessionConfig) {
@@ -182,6 +185,15 @@ func WithScrollback(lines int) SessionOption {
 			cfg.scrollback = lines
 		}
 	}
+}
+
+// WithScrollbackBytes sets how much memory the terminal's history may take, at
+// most [vt.MaxScrollbackBytes] (see [vt.WithScrollbackBytes]). 10,000 lines of
+// 80 columns need some 8 MiB. It is written to the timeline's header, so
+// replays match. Zero or less leaves vt's default; to keep no history, use
+// [WithScrollback].
+func WithScrollbackBytes(n int) SessionOption {
+	return func(cfg *sessionConfig) { cfg.scrollbackBytes = max(n, 0) }
 }
 
 // WithTitle names the recording in its timeline's [Header].
@@ -283,6 +295,7 @@ func Open(ctx context.Context, cols, rows int, opts ...SessionOption) (*Session,
 	var timeline *Timeline
 	term, err := cfg.runtime.Open(ctx, cols, rows,
 		vt.WithScrollbackLines(cfg.scrollback),
+		scrollbackBytes(cfg.scrollbackBytes),
 		vt.WithClock(func() time.Duration { return timeline.now() }),
 		vt.WithCellSize(cfg.cellW, cfg.cellH),
 		kittyStorage(cfg.kittyStorage),
@@ -300,7 +313,7 @@ func Open(ctx context.Context, cols, rows int, opts ...SessionOption) (*Session,
 	}
 	h := Header{
 		Cols: cols, Rows: rows, Theme: theme, Title: cfg.title,
-		SkipPristine: cfg.skipPristine, Scrollback: cfg.scrollback,
+		SkipPristine: cfg.skipPristine, Scrollback: cfg.scrollback, ScrollbackBytes: cfg.scrollbackBytes,
 		CellWidth: cfg.cellW, CellHeight: cfg.cellH, KittyStorage: cfg.kittyStorage,
 		CursorBlink: cfg.cursorBlink, NoGraphemeClusters: cfg.noClusters,
 	}

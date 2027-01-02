@@ -92,6 +92,7 @@ type headerJSON struct {
 	Title              string     `json:"title,omitempty"`
 	SkipPristine       bool       `json:"skip_pristine,omitempty"`
 	Scrollback         int        `json:"scrollback"`
+	ScrollbackBytes    int        `json:"scrollback_bytes,omitempty"`
 	CellWidth          int        `json:"cell_width,omitempty"`
 	CellHeight         int        `json:"cell_height,omitempty"`
 	KittyStorage       uint64     `json:"kitty_storage,omitempty"`
@@ -138,7 +139,8 @@ func (x *inspector) summary() summaryJSON {
 	s := summaryJSON{
 		Header: headerJSON{
 			Cols: h.Cols, Rows: h.Rows, Title: h.Title, SkipPristine: h.SkipPristine,
-			Scrollback: h.Scrollback, CellWidth: h.CellWidth, CellHeight: h.CellHeight,
+			Scrollback: h.Scrollback, ScrollbackBytes: h.ScrollbackBytes,
+			CellWidth: h.CellWidth, CellHeight: h.CellHeight,
 			KittyStorage:       h.KittyStorage,
 			CursorBlink:        h.CursorBlink,
 			NoGraphemeClusters: h.NoGraphemeClusters,

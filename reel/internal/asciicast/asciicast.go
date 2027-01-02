@@ -49,6 +49,10 @@ type Header struct {
 	// Scrollback is reel's own "scrollback", which other readers ignore,
 	// or nil when the file does not say. A [Reader] rejects a negative one.
 	Scrollback *int
+	// ScrollbackBytes is reel's own "scrollback_bytes", the memory that
+	// history may take, which other readers ignore. Zero means the file does
+	// not say. A [Reader] rejects a negative one.
+	ScrollbackBytes int
 	// CellWidth and CellHeight are reel's own "cell_width" and
 	// "cell_height", the terminal's pixel size of one cell, which other
 	// readers ignore. Zero means the file does not say. A [Reader] rejects
@@ -107,6 +111,7 @@ type castHeader struct {
 	Theme              *castTheme     `json:"theme,omitzero"`
 	SkipPristine       bool           `json:"skip_pristine,omitzero"`
 	Scrollback         *int           `json:"scrollback,omitzero"`
+	ScrollbackBytes    int            `json:"scrollback_bytes,omitzero"`
 	CellWidth          int            `json:"cell_width,omitzero"`
 	CellHeight         int            `json:"cell_height,omitzero"`
 	KittyStorage       uint64         `json:"kitty_storage,omitzero"`

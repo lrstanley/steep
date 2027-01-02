@@ -70,6 +70,7 @@ export function RecordingPanel() {
           <InfoRow label="Title">{h.title || '–'}</InfoRow>
           <InfoRow label="Size" mono>{`${h.cols}×${h.rows}`}</InfoRow>
           <InfoRow label="Scrollback" mono>{`${h.scrollback} lines`}</InfoRow>
+          {!!h.scrollback_bytes && <InfoRow label="Scrollback memory" mono>{h.scrollback_bytes}</InfoRow>}
           <InfoRow label="Skip pristine">{h.skip_pristine ? 'yes' : 'no'}</InfoRow>
           {!!h.cell_width && <InfoRow label="Cell size" mono>{`${h.cell_width}×${h.cell_height} px`}</InfoRow>}
           {!!h.kitty_storage && <InfoRow label="Kitty storage" mono>{h.kitty_storage}</InfoRow>}

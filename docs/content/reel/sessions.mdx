@@ -90,6 +90,7 @@ text, err = s.WaitSettle(ctx, 200*time.Millisecond, reel.SettleOnly(region.Rows(
 | `WithTypingDelay(d)` | Pauses after each key press, so a recording shows typing |
 | `WithSkipPristine()` | Skips the bare terminal before the first paint and after the last, for programs that write queries first or clear the screen as they exit, as Bubble Tea does |
 | `WithScrollback(lines)` | Sets how much history is kept, at most 100,000 lines |
+| `WithScrollbackBytes(n)` | Sets how much memory history may take, at most 256 MiB. The default holds about 1000 lines at most, so raise it along with `WithScrollback`: 10,000 lines of 80 columns need some 8 MiB. |
 | `WithScrollOnInput(enabled)` | Sets whether input scrolls a scrolled viewport back down |
 | `WithSource(enabled)`, `WithSourceSkip(pkgs...)` | Records where in Go source each mark and annotation came from |
 | `WithoutQueries()` | Leaves out query annotations |

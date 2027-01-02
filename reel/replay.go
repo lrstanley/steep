@@ -88,6 +88,7 @@ func newReplay(ctx context.Context, rt *vt.Runtime, h Header, start int, from ti
 	r := &replay{ctx: ctx, focused: true, skipPristine: h.SkipPristine, start: start, from: from, limits: lim}
 	term, err := rt.Open(ctx, h.Cols, h.Rows, append([]vt.Option{
 		vt.WithScrollbackLines(h.Scrollback),
+		scrollbackBytes(h.ScrollbackBytes),
 		vt.WithClock(func() time.Duration { return r.now }),
 		vt.WithCellSize(h.CellWidth, h.CellHeight),
 		kittyStorage(h.KittyStorage),
@@ -126,6 +127,15 @@ func kittyStorage(n uint64) vt.Option {
 		return nil
 	}
 	return vt.WithKittyStorage(n)
+}
+
+// scrollbackBytes is the vt option for [Header.ScrollbackBytes] n, whose zero
+// is vt's default.
+func scrollbackBytes(n int) vt.Option {
+	if n == 0 {
+		return nil
+	}
+	return vt.WithScrollbackBytes(n)
 }
 
 func nrgba(c color.Color) color.NRGBA {

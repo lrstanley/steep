@@ -213,6 +213,10 @@ func parseHeader(hl castHeader) (Header, error) {
 	if h.Scrollback != nil && *h.Scrollback < 0 {
 		return h, fmt.Errorf("asciicast line 1: header: scrollback %d is negative", *h.Scrollback)
 	}
+	h.ScrollbackBytes = hl.ScrollbackBytes
+	if h.ScrollbackBytes < 0 {
+		return h, fmt.Errorf("asciicast line 1: header: scrollback bytes %d is negative", h.ScrollbackBytes)
+	}
 	h.CellWidth, h.CellHeight, h.KittyStorage = hl.CellWidth, hl.CellHeight, hl.KittyStorage
 	h.CursorBlink, h.NoGraphemeClusters = hl.CursorBlink, hl.NoGraphemeClusters
 	if h.CellWidth < 0 || h.CellHeight < 0 || (h.CellWidth == 0) != (h.CellHeight == 0) {
